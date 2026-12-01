@@ -130,19 +130,22 @@ final class Forwarding {
     /// @return the appropriate [Forward] constant
     private static Forward select(final int reg, final ExMemLatch exMem, final MemWbLatch memWb) {
         // R0 is hardwired to zero - no forwarding needed or valid.
-        if (reg == 0)
+        if (reg == 0) {
             return Forward.NONE;
+        }
 
         // EX/MEM path: the instruction in MEM writes to `reg` and has a
         // result ready in the EX/MEM latch.
-        if (exMem.ctrl().regWrite() && exMem.rd() == reg)
+        if (exMem.ctrl().regWrite() && exMem.rd() == reg) {
             return Forward.FROM_EX_MEM;
+        }
 
         // MEM/WB path: the instruction in WB writes to `reg`. The value is
         // either the ALU result or the memory data (for loads) - the EX stage
         // chooses between them when it applies the forwarded value.
-        if (memWb.ctrl().regWrite() && memWb.rd() == reg)
+        if (memWb.ctrl().regWrite() && memWb.rd() == reg) {
             return Forward.FROM_MEM_WB;
+        }
 
         // No active forwarding path - use the register-file value from ID.
         return Forward.NONE;

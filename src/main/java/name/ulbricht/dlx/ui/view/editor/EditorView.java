@@ -45,10 +45,11 @@ public final class EditorView implements View<Parent, EditorViewModel> {
 
         controller.getViewModel().setBufferProvider(buffers);
 
-        if (file != null)
+        if (file != null) {
             controller.getViewModel().loadFile(file);
-        else
+        } else {
             controller.getViewModel().newFile();
+        }
 
         return new EditorView(controller);
     }

@@ -6,7 +6,7 @@ import javafx.scene.Parent;
 /// Describes a view that can be displayed in the user interface. A view is not
 /// required to implement this interface, except it has a lifecycle or wants to
 /// contribute to the user interface.
-/// 
+///
 /// @param <R> the type of the root node of the view
 /// @param <M> the type of the view model associated with this view
 public interface View<R extends Parent, M> {
@@ -49,7 +49,6 @@ public interface View<R extends Parent, M> {
     /// Disposes of the view and releases any resources it holds. The default
     /// implementation does nothing, so views that do not need to release resources
     /// can safely ignore this method.
-
     default void dispose() {
         // Empty default implementation
     }

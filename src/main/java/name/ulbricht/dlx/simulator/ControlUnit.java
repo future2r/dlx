@@ -48,8 +48,9 @@ final class ControlUnit {
     /// @return the corresponding control signals
     private static ControlSignals decodeR(final FunctionCode func) {
         // NOP (SLL R0,R0,0) must not trigger a register write.
-        if (func == FunctionCode.NOP)
+        if (func == FunctionCode.NOP) {
             return ControlSignals.NOP;
+        }
 
         // Map every valid function code to an ALU operation.
         final var op = switch (func) {

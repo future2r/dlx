@@ -25,7 +25,7 @@ public final class OutlineViewModel {
     }
 
     /// Sets the parsed program.
-    /// 
+    ///
     /// @param parsed the parsed program, or `null` if there is none
     public void setParsedProgram(final ParsedProgram parsed) {
         parsedProgramProperty().set(parsed);

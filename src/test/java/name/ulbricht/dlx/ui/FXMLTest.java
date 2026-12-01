@@ -87,16 +87,19 @@ final class FXMLTest {
             final var lines = Files.readString(file);
 
             final var importMatcher = IMPORT_CLASS_NAME_PATTERN.matcher(lines);
-            while (importMatcher.find())
+            while (importMatcher.find()) {
                 imports.add(importMatcher.group(1));
+            }
 
             final var classMatcher = TAG_CLASS_NAME_PATTERN.matcher(lines);
-            while (classMatcher.find())
+            while (classMatcher.find()) {
                 classes.add(classMatcher.group(1));
+            }
 
             final var attributeMatcher = ATTRIBUTE_CLASS_NAME_PATTERN.matcher(lines);
-            while (attributeMatcher.find())
+            while (attributeMatcher.find()) {
                 classes.add(attributeMatcher.group(1));
+            }
 
             return new FileContent(file, imports, classes);
         } catch (final IOException ex) {
@@ -110,9 +113,9 @@ final class FXMLTest {
     void missingImports(final FileContent content) {
         assertAll(content.classes().stream() //
                 .map(className -> //
-                () -> assertTrue(
-                        content.imports().stream().anyMatch(importName -> importName.endsWith("." + className)),
-                        "Missing import for class '%s' in file %s".formatted(className, content.file()))));
+                    () -> assertTrue(
+                            content.imports().stream().anyMatch(importName -> importName.endsWith("." + className)),
+                            "Missing import for class '%s' in file %s".formatted(className, content.file()))));
     }
 
     @ParameterizedTest
@@ -145,8 +148,9 @@ final class FXMLTest {
     @DisplayName("Wrong import order")
     void wrongImportOrder(final FileContent content) {
         final var imports = content.imports();
-        if (imports.isEmpty())
+        if (imports.isEmpty()) {
             return;
+        }
 
         final var size = imports.size();
         for (var i = 0; i < (size - 1); i++) {
@@ -177,11 +181,13 @@ final class FXMLTest {
         final var resourceName = new StringBuilder();
         var inner = false;
         for (final var segment : className.split("\\.")) {
-            if (!resourceName.isEmpty())
+            if (!resourceName.isEmpty()) {
                 resourceName.append(inner ? '$' : '/');
+            }
             resourceName.append(segment);
-            if (Character.isUpperCase(segment.charAt(0)))
+            if (Character.isUpperCase(segment.charAt(0))) {
                 inner = true;
+            }
         }
         resourceName.append(".class");
         return resourceName.toString();

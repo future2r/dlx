@@ -222,8 +222,9 @@ final class Memory {
     private void notifyAccessListeners(final Access access, final int address, final byte[] value) {
         final List<MemoryAccessListener> currentListeners;
         synchronized (this.accessListeners) {
-            if (this.accessListeners.isEmpty())
+            if (this.accessListeners.isEmpty()) {
                 return;
+            }
             currentListeners = List.copyOf(this.accessListeners);
         }
 
@@ -233,8 +234,9 @@ final class Memory {
 
     /// {@return a read-only view of this memory}
     ReadOnlyMemory asReadOnly() {
-        if (this.readOnlyView == null)
+        if (this.readOnlyView == null) {
             this.readOnlyView = ReadOnlyMemory.of(this);
+        }
         return this.readOnlyView;
     }
 }

@@ -17,7 +17,7 @@ public final class SourceFile {
     public static final List<String> FILE_EXTENSIONS = List.of(FILE_EXTENSION, ".asm");
 
     /// Reads the content of a source file.
-    /// 
+    ///
     /// @param file the path to the source file
     /// @return the content of the source file
     /// @throws IOException if an I/O error occurs
@@ -28,7 +28,7 @@ public final class SourceFile {
     }
 
     /// Writes content to a source file.
-    /// 
+    ///
     /// @param file    the path to the source file
     /// @param content the content to write
     /// @throws IOException if an I/O error occurs

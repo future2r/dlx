@@ -63,7 +63,7 @@ public final class OutlineView implements View<Parent, OutlineViewModel> {
     }
 
     /// Sets the event handler for text position events triggered by this view.
-    /// 
+    ///
     /// @param handler the event handler to set
     public void setOnTextPosition(final EventHandler<TextPositionEvent> handler) {
         this.controller.setOnTextPosition(handler);

@@ -103,8 +103,9 @@ public final class ProblemsController {
             final var position = item.textPosition();
             final var handler = getOnTextPosition();
 
-            if (position != null && handler != null)
+            if (position != null && handler != null) {
                 handler.handle(new TextPositionEvent(position, item.sourceOrigin().id()));
+            }
         }
     }
 }

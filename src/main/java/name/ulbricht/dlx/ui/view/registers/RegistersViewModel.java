@@ -29,7 +29,7 @@ public final class RegistersViewModel implements CycleListener, RegisterAccessLi
             .unmodifiableObservableList(this.modifiableRegisters));
 
     /// Creates a new internals view model instance.
-    /// 
+    ///
     /// @param uiExecutor the executor to use for UI updates, must not be `null`
     public RegistersViewModel(@NamedArg("uiExecutor") final Executor uiExecutor) {
         this.uiExecutor = requireNonNull(uiExecutor);
@@ -48,7 +48,7 @@ public final class RegistersViewModel implements CycleListener, RegisterAccessLi
     }
 
     /// Sets the current processor.
-    /// 
+    ///
     /// @param processor the processor to set
     public void setProcessor(final CPU processor) {
         processorProperty().set(processor);
@@ -106,8 +106,9 @@ public final class RegistersViewModel implements CycleListener, RegisterAccessLi
     public void onCycle(final CycleListener.Cycle cycle) {
         // Fires before any stage runs — queue the clear so it arrives on the FX
         // thread before this cycle's access-highlight events.
-        if (cycle.state() == CycleListener.CycleState.START)
+        if (cycle.state() == CycleListener.CycleState.START) {
             this.uiExecutor.execute(this::clearRegisterAccess);
+        }
     }
 
     private void clearRegisterAccess() {

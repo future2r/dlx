@@ -104,7 +104,7 @@ final class MemoryViewModelTest {
 
             MemoryViewModelTest.this.viewModel.setProcessor(new CPU(MEM_SIZE));
 
-            assertNull(MemoryViewModelTest.this.viewModel.getRows().get(0).getByteAccess(0));
+            assertNull(MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteAccess(0));
         }
     }
 
@@ -123,7 +123,7 @@ final class MemoryViewModelTest {
             MemoryViewModelTest.this.viewModel.memoryAccessed(
                     new MemoryAccessListener.MemoryAccess(Access.READ, 4, new byte[2]));
 
-            final var row = MemoryViewModelTest.this.viewModel.getRows().get(0);
+            final var row = MemoryViewModelTest.this.viewModel.getRows().getFirst();
             assertEquals(Access.READ, row.getByteAccess(4));
             assertEquals(Access.READ, row.getByteAccess(5));
         }
@@ -134,7 +134,7 @@ final class MemoryViewModelTest {
             MemoryViewModelTest.this.viewModel.memoryAccessed(
                     new MemoryAccessListener.MemoryAccess(Access.READ, 2, new byte[] { 99 }));
 
-            assertEquals(0, MemoryViewModelTest.this.viewModel.getRows().get(0).getByteValue(2));
+            assertEquals(0, MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteValue(2));
         }
 
         @Test
@@ -143,7 +143,7 @@ final class MemoryViewModelTest {
             MemoryViewModelTest.this.viewModel.memoryAccessed(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 3, new byte[] { 42 }));
 
-            assertEquals(42, MemoryViewModelTest.this.viewModel.getRows().get(0).getByteValue(3));
+            assertEquals(42, MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteValue(3));
         }
 
         @Test
@@ -153,7 +153,7 @@ final class MemoryViewModelTest {
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 3, new byte[] { 42 }));
 
             assertEquals(Access.WRITE,
-                    MemoryViewModelTest.this.viewModel.getRows().get(0).getByteAccess(3));
+                    MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteAccess(3));
         }
 
         @Test
@@ -162,7 +162,7 @@ final class MemoryViewModelTest {
             MemoryViewModelTest.this.viewModel.memoryAccessed(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 6, new byte[] { 1, 2, 3, 4 }));
 
-            final var row = MemoryViewModelTest.this.viewModel.getRows().get(0);
+            final var row = MemoryViewModelTest.this.viewModel.getRows().getFirst();
             assertEquals(1, row.getByteValue(6));
             assertEquals(2, row.getByteValue(7));
             assertEquals(3, row.getByteValue(8));
@@ -176,7 +176,7 @@ final class MemoryViewModelTest {
             MemoryViewModelTest.this.viewModel.memoryAccessed(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 14, new byte[] { 10, 20, 30, 40 }));
 
-            final var row0 = MemoryViewModelTest.this.viewModel.getRows().get(0);
+            final var row0 = MemoryViewModelTest.this.viewModel.getRows().getFirst();
             final var row1 = MemoryViewModelTest.this.viewModel.getRows().get(1);
             assertEquals(10, row0.getByteValue(14));
             assertEquals(20, row0.getByteValue(15));
@@ -232,7 +232,7 @@ final class MemoryViewModelTest {
 
             MemoryViewModelTest.this.viewModel.onCycle(cycleOf(CycleListener.CycleState.START));
 
-            assertNull(MemoryViewModelTest.this.viewModel.getRows().get(0).getByteAccess(4));
+            assertNull(MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteAccess(4));
             assertNull(MemoryViewModelTest.this.viewModel.getRows().get(1).getByteAccess(4));
         }
 
@@ -255,7 +255,7 @@ final class MemoryViewModelTest {
             MemoryViewModelTest.this.viewModel.onCycle(cycleOf(CycleListener.CycleState.END));
 
             assertEquals(Access.READ,
-                    MemoryViewModelTest.this.viewModel.getRows().get(0).getByteAccess(5));
+                    MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteAccess(5));
         }
     }
 }

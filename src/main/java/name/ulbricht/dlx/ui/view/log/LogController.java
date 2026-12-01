@@ -42,13 +42,15 @@ public final class LogController {
 
     private void entriesChanged(final ListChangeListener.Change<? extends LogEntry> change) {
         var added = false;
-        while (change.next())
+        while (change.next()) {
             added |= change.wasAdded();
+        }
 
         if (added && this.viewModel.isAutoScroll()) {
-            final int lastIndex = this.viewModel.getEntries().size() - 1;
-            if (lastIndex >= 0)
+            final var lastIndex = this.viewModel.getEntries().size() - 1;
+            if (lastIndex >= 0) {
                 this.logTableView.scrollTo(lastIndex);
+            }
         }
     }
 

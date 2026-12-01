@@ -11,6 +11,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.WindowEvent;
+import name.ulbricht.dlx.ui.stage.AppIcons;
 import name.ulbricht.dlx.ui.stage.Stages;
 import name.ulbricht.dlx.ui.view.View;
 import name.ulbricht.dlx.ui.view.ViewServices;
@@ -46,7 +47,7 @@ public final class MainView implements View<Parent, MainViewModel> {
             scene.setFill(Color.TRANSPARENT);
         }
         stage.setScene(scene);
-        Stages.initStageIcons(stage);
+        AppIcons.apply(stage);
         stage.setMinWidth(500);
         stage.setMinHeight(400);
         stage.titleProperty().bind(view.titleProperty());

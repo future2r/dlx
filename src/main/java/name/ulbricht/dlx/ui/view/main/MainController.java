@@ -42,7 +42,7 @@ import javafx.util.Subscription;
 import name.ulbricht.dlx.asm.compiler.CompiledProgram;
 import name.ulbricht.dlx.config.UserPreferences;
 import name.ulbricht.dlx.io.SourceFile;
-import name.ulbricht.dlx.ui.DlxApplication;
+import name.ulbricht.dlx.ui.DlxApp;
 import name.ulbricht.dlx.ui.event.TextPositionEvent;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.Theme;
@@ -106,7 +106,6 @@ public final class MainController {
     @FXML
     private Label editPositionLabel;
 
-    @FXML
     private Window window;
 
     private final ReadOnlyBooleanWrapper canSave = new ReadOnlyBooleanWrapper();
@@ -281,7 +280,7 @@ public final class MainController {
     }
 
     /// Handles the window shown event.
-    /// 
+    ///
     /// @param event the window event
     void windowShown(final WindowEvent event) {
         this.window = (Window) event.getSource();
@@ -304,11 +303,12 @@ public final class MainController {
     }
 
     /// Handles the window close request event.
-    /// 
+    ///
     /// @param event the window event
     void windowCloseRequest(final WindowEvent event) {
-        if (!canCloseWindow())
+        if (!canCloseWindow()) {
             event.consume();
+        }
     }
 
     void windowHiding(final WindowEvent event) {
@@ -462,8 +462,9 @@ public final class MainController {
     }
 
     private void handleOpenRecent(final ActionEvent event) {
-        if (event.getSource() instanceof final MenuItem menuItem && menuItem.getUserData() instanceof final Path file)
+        if (event.getSource() instanceof final MenuItem menuItem && menuItem.getUserData() instanceof final Path file) {
             openEditor(file);
+        }
     }
 
     @FXML
@@ -488,8 +489,9 @@ public final class MainController {
 
     @FXML
     private void handleExit() {
-        if (this.window instanceof final Stage stage)
+        if (this.window instanceof final Stage stage) {
             stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
+        }
     }
 
     @FXML
@@ -559,32 +561,37 @@ public final class MainController {
 
     @FXML
     private void handleCompile() {
-        if (isCanCompile())
+        if (isCanCompile()) {
             compile();
+        }
     }
 
     @FXML
     private void handleCompileAndLoad() {
-        if (isCanLoad())
+        if (isCanLoad()) {
             compile().ifPresent(this::load);
+        }
     }
 
     @FXML
     private void handleRun() {
-        if (isCanRun())
+        if (isCanRun()) {
             run(false);
+        }
     }
 
     @FXML
     private void handlePause() {
-        if (isCanPause())
+        if (isCanPause()) {
             this.runService.cancel();
+        }
     }
 
     @FXML
     private void handleStep() {
-        if (isCanRun())
+        if (isCanRun()) {
             run(true);
+        }
     }
 
     @FXML
@@ -597,13 +604,14 @@ public final class MainController {
 
     @FXML
     private void handleReset() {
-        if (isCanReset())
+        if (isCanReset()) {
             this.viewModel.reset();
+        }
     }
 
     @FXML
     private void handleAbout() {
-        final var applicationVersion = DlxApplication.class.getModule().getDescriptor().version().map(Version::toString)
+        final var applicationVersion = DlxApp.class.getModule().getDescriptor().version().map(Version::toString)
                 .orElse("");
         final var javaVersion = System.getProperty("java.version");
         final var javafxVersion = System.getProperty("javafx.runtime.version");
@@ -683,9 +691,9 @@ public final class MainController {
         final var view = viewSupplier.get();
         final var tab = createViewTab(view);
         final var tabPane = switch (view) {
-            case final OutlineView _,final ReferenceView _ -> this.primarySideBarTabPane;
-            case final RegistersView _,final MemoryView _,final PipelineView _ -> this.secondarySideBarTabPane;
-            case final ProblemsView _,final LogView _,final ConsoleView _ -> this.panelTabPane;
+            case OutlineView _, ReferenceView _ -> this.primarySideBarTabPane;
+            case RegistersView _, MemoryView _, PipelineView _ -> this.secondarySideBarTabPane;
+            case ProblemsView _, LogView _, ConsoleView _ -> this.panelTabPane;
             default -> this.primarySideBarTabPane;
         };
         tabPane.getTabs().add(tab);
@@ -746,8 +754,9 @@ public final class MainController {
         final var tab = createViewTab(editorView);
 
         tab.setOnCloseRequest(event -> {
-            if (!confirmSaveIfDirty(editorView))
+            if (!confirmSaveIfDirty(editorView)) {
                 event.consume();
+            }
         });
 
         this.editorsTabPane.getTabs().add(tab);
@@ -768,16 +777,18 @@ public final class MainController {
         this.title.set(Messages.getString("main.title"));
 
         // Bind to new editor
-        if (newEditorView != null)
+        if (newEditorView != null) {
             this.title.bind(newEditorView.nameProperty()
                     .map(name -> Messages.getString("main.titlePattern").formatted(name)));
+        }
     }
 
     private void updateCanSaveBinding(final EditorView newEditorView) {
         this.canSave.unbind();
         this.canSave.set(false);
-        if (newEditorView != null)
+        if (newEditorView != null) {
             this.canSave.bind(newEditorView.getViewModel().dirtyProperty());
+        }
     }
 
     private void updateEditBindings(final EditorView newEditorView) {
@@ -804,11 +815,12 @@ public final class MainController {
         this.editPositionLabel.textProperty().unbind();
         this.editPositionLabel.setText("");
         // Bind to new editor
-        if (newEditorView != null)
+        if (newEditorView != null) {
             this.editPositionLabel.textProperty().bind(newEditorView.editPositionProperty()
                     .map(pos -> Messages.getString("main.editPosition.pattern").formatted(
                             Integer.valueOf(pos.displayLine()),
                             Integer.valueOf(pos.displayColumn()))));
+        }
     }
 
     private List<EditorView> getAllEditorViews() {
@@ -820,8 +832,9 @@ public final class MainController {
     }
 
     private static Optional<EditorView> getEditorView(final Tab tab) {
-        if (tab != null && tab.getUserData() instanceof final EditorView editorView)
+        if (tab != null && tab.getUserData() instanceof final EditorView editorView) {
             return Optional.of(editorView);
+        }
         return Optional.empty();
     }
 
@@ -950,7 +963,7 @@ public final class MainController {
             snapshot.add(editor);
             for (final var included : editor.includedOriginsProperty().get()) {
                 final var path = included.path().map(MainController::canonicalOrNormalized);
-                if (path.isPresent() && coveredByStandalone.contains(path.get())) {
+                if (path.filter(coveredByStandalone::contains).isPresent()) {
                     continue;
                 }
                 snapshot.add(included);
@@ -962,7 +975,7 @@ public final class MainController {
     private static Path canonicalOrNormalized(final Path path) {
         try {
             return path.toRealPath();
-        } catch (final IOException _) {
+        } catch (IOException _) {
             return path.toAbsolutePath().normalize();
         }
     }
@@ -971,16 +984,19 @@ public final class MainController {
     /// Returns `true` if the caller may proceed (saved or discarded), `false` if the
     /// user cancelled.
     private boolean confirmSaveIfDirty(final EditorView editor) {
-        if (!editor.getViewModel().isDirty())
+        if (!editor.getViewModel().isDirty()) {
             return true;
+        }
 
         final var message = Messages.getString("main.save.confirm").formatted(editor.getName());
 
         final var result = Alerts.confirmation(this.window, message).showAndWait().orElse(ButtonType.CANCEL);
-        if (result == ButtonType.CANCEL)
+        if (result == ButtonType.CANCEL) {
             return false;
-        if (result == ButtonType.NO)
+        }
+        if (result == ButtonType.NO) {
             return true;
+        }
         return saveEditor(editor);
     }
 
@@ -990,8 +1006,9 @@ public final class MainController {
     ///         error occurred
     private boolean saveEditor(final EditorView editor) {
         final var file = editor.getViewModel().getFile();
-        if (file == null)
+        if (file == null) {
             return saveEditorAs(editor);
+        }
         return saveEditorToFile(editor, file);
     }
 
@@ -1001,8 +1018,9 @@ public final class MainController {
     ///         error occurred
     private boolean saveEditorAs(final EditorView editor) {
         final var chosen = chooseSaveFile();
-        if (chosen.isEmpty())
+        if (chosen.isEmpty()) {
             return false;
+        }
         return saveEditorToFile(editor, chosen.get());
     }
 
@@ -1036,8 +1054,9 @@ public final class MainController {
 
     private Optional<CompiledProgram> compile() {
         return getActiveEditorView().map(editorView -> {
-            if (editorView.getViewModel().compile())
+            if (editorView.getViewModel().compile()) {
                 return editorView.getViewModel().getCompiledProgram();
+            }
 
             Alerts.error(this.window, Messages.getString("main.compile.error")).showAndWait();
             return null;

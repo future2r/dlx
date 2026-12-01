@@ -2,7 +2,7 @@ package name.ulbricht.dlx.asm.lexer;
 
 /// Defines the lexer mode.
 public enum LexerMode {
-    
+
     ///  Emits all tokens, including whitespace and comments.
     HIGHLIGHTING,
 

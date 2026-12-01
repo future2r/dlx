@@ -17,4 +17,4 @@ loop:   lb      r4, 0(r2)         ; load byte from source
         addi    r3, r3, 1         ; advance destination pointer
         j       loop              ; repeat
 
-done:   trap	0
+done:   trap    0

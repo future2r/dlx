@@ -16,18 +16,18 @@ public final class ThemeManager {
     }
 
     /// Applies the specified theme to the given scene.
-    /// 
+    ///
     /// @param scene The scene to apply the theme to.
     /// @param theme The theme to apply.
     public static void applyTheme(final Scene scene, final Theme theme) {
 
         // Set the stage preferences
         scene.getPreferences().setColorScheme(
-                switch (theme) {
-                    case AUTO -> Platform.getPreferences().getColorScheme();
-                    case LIGHT -> ColorScheme.LIGHT;
-                    case DARK -> ColorScheme.DARK;
-                });
+            switch (theme) {
+                case AUTO -> Platform.getPreferences().getColorScheme();
+                case LIGHT -> ColorScheme.LIGHT;
+                case DARK -> ColorScheme.DARK;
+            });
 
         // Remove all theme stylesheets
         scene.getStylesheets().removeAll(LIGHT_STYLESHEET, DARK_STYLESHEET);

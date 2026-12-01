@@ -35,7 +35,7 @@ public final class TrapHandler implements TrapListener {
         final var r4 = event.registers().read(4);
         switch (event.trapNumber()) {
             case TRAP_PRINT_INT -> this.console.append(Integer.toString(r4));
-            case TRAP_PRINT_CHAR -> this.console.append(String.valueOf((char) (r4 & 0xFFFF)));
+            case TRAP_PRINT_CHAR -> this.console.append(Character.toString(r4 & 0xFFFF));
             case TRAP_PRINT_STRING -> this.console.append(readString(event.memory(), r4));
             default -> { /* unknown trap — ignored */ }
         }
@@ -46,8 +46,9 @@ public final class TrapHandler implements TrapListener {
         var addr = startAddr;
         while (true) {
             final var b = memory.loadByteU(addr);
-            if (b == 0)
+            if (b == 0) {
                 break;
+            }
             sb.append((char) b);
             addr++;
         }

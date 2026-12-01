@@ -40,7 +40,7 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
     private Access[] accessState = new Access[0];
 
     /// Creates a new memory view model instance.
-    /// 
+    ///
     /// @param uiExecutor the executor to use for UI updates, must not be `null`
     public MemoryViewModel(@NamedArg("uiExecutor") final Executor uiExecutor) {
         this.uiExecutor = requireNonNull(uiExecutor);
@@ -140,8 +140,9 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
         // Update the shadow byte array and access state.
         for (var i = 0; i < bytes.length; i++) {
             final var byteAddr = addr + i;
-            if (byteAddr >= this.shadow.length)
+            if (byteAddr >= this.shadow.length) {
                 break;
+            }
             if (type == Access.WRITE) {
                 this.shadow[byteAddr] = bytes[i];
             }
@@ -156,8 +157,9 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
     public void onCycle(final CycleListener.Cycle cycle) {
         // Fires before any stage runs — queue the clear so it arrives on the FX
         // thread before this cycle's access-highlight events.
-        if (cycle.state() == CycleListener.CycleState.START)
+        if (cycle.state() == CycleListener.CycleState.START) {
             this.uiExecutor.execute(this::clearMemoryAccess);
+        }
     }
 
     /// Clears all per-byte access highlights without changing the shadow data.

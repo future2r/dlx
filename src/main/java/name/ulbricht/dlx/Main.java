@@ -2,7 +2,7 @@ package name.ulbricht.dlx;
 
 import javafx.application.Application;
 import name.ulbricht.dlx.service.Logging;
-import name.ulbricht.dlx.ui.DlxApplication;
+import name.ulbricht.dlx.ui.DlxApp;
 
 /// The main class of the application, serving as the entry point.
 final class Main {
@@ -16,7 +16,7 @@ final class Main {
         Logging.initLogging();
 
         // Launch the JavaFX application
-        Application.launch(DlxApplication.class, args);
+        Application.launch(DlxApp.class, args);
     }
 
     private Main() {

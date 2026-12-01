@@ -185,7 +185,7 @@ final class PipelineTest {
 
         @Test
         @DisplayName("Cycle 4: stall — ADD depends on R2 from LW R2 in EX")
-        void cycle4_stall() throws InterruptedException {
+        void cycle4Stall() throws InterruptedException {
             step(); // cycle 1
             step(); // cycle 2
             step(); // cycle 3
@@ -219,7 +219,7 @@ final class PipelineTest {
 
         @Test
         @DisplayName("Cycle 5: stall resolved — ADD enters ID, WB writes R1=10")
-        void cycle5_stallResolved() throws InterruptedException {
+        void cycle5StallResolved() throws InterruptedException {
             step(); // cycle 1
             step(); // cycle 2
             step(); // cycle 3
@@ -268,7 +268,7 @@ final class PipelineTest {
 
         @Test
         @DisplayName("Cycle 6: ADD executes with R2 forwarded from MEM/WB, result = 42")
-        void cycle6_addExecutes() throws InterruptedException {
+        void cycle6AddExecutes() throws InterruptedException {
             step(); // cycle 1
             step(); // cycle 2
             step(); // cycle 3
@@ -310,7 +310,7 @@ final class PipelineTest {
 
         @Test
         @DisplayName("Cycle 7: SW executes with R3 forwarded from EX/MEM, TRAP enters ID")
-        void cycle7_swExecutes() throws InterruptedException {
+        void cycle7SwExecutes() throws InterruptedException {
             step(); // cycle 1
             step(); // cycle 2
             step(); // cycle 3
@@ -358,7 +358,7 @@ final class PipelineTest {
 
         @Test
         @DisplayName("Cycle 8: TRAP in EX flushes IF, SW writes memory[0x1C]=42, WB writes R3=42")
-        void cycle8_trapFlush() throws InterruptedException {
+        void cycle8TrapFlush() throws InterruptedException {
             stepTo(8);
             final var snap = PipelineTest.this.cpu.getPipelineSnapshot();
 
@@ -391,7 +391,7 @@ final class PipelineTest {
 
         @Test
         @DisplayName("Cycle 9: TRAP drains through MEM, pipeline nearly empty")
-        void cycle9_trapDrains() throws InterruptedException {
+        void cycle9TrapDrains() throws InterruptedException {
             stepTo(9);
             final var snap = PipelineTest.this.cpu.getPipelineSnapshot();
 

@@ -15,7 +15,7 @@ public final class RegisterItem {
     private final ReadOnlyObjectWrapper<Access> access = new ReadOnlyObjectWrapper<>();
 
     /// Creates a new register item with the specified index.
-    /// 
+    ///
     /// @param index the index of the register
     /// @param value the initial value of the register
     public RegisterItem(final int index, final int value) {

@@ -31,8 +31,9 @@ public final class Console {
     /// Clears all console output and notifies listeners.
     public void clear() {
         synchronized (this.buffer) {
-            if (this.buffer.isEmpty())
+            if (this.buffer.isEmpty()) {
                 return;
+            }
             this.buffer.setLength(0);
         }
         notifyListeners(new Change("", true));
@@ -62,8 +63,9 @@ public final class Console {
     private void notifyListeners(final Change change) {
         final List<ConsoleListener> currentListeners;
         synchronized (this) {
-            if (this.listeners.isEmpty())
+            if (this.listeners.isEmpty()) {
                 return;
+            }
             currentListeners = List.copyOf(this.listeners);
         }
         currentListeners.forEach(listener -> listener.consoleChanged(change));

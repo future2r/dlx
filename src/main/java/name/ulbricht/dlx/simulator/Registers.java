@@ -103,8 +103,9 @@ final class Registers {
     private void notifyAccessListeners(final Access access, final int index, final int value) {
         final List<RegisterAccessListener> currentListeners;
         synchronized (this.accessListeners) {
-            if (this.accessListeners.isEmpty())
+            if (this.accessListeners.isEmpty()) {
                 return;
+            }
             currentListeners = List.copyOf(this.accessListeners);
         }
 
@@ -114,8 +115,9 @@ final class Registers {
 
     /// {@return a read-only view of this registers}
     ReadOnlyRegisters asReadOnly() {
-        if (this.readOnlyView == null)
+        if (this.readOnlyView == null) {
             this.readOnlyView = ReadOnlyRegisters.of(this);
+        }
         return this.readOnlyView;
     }
 }

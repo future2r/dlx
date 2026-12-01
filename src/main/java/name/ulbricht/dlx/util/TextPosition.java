@@ -15,7 +15,7 @@ package name.ulbricht.dlx.util;
 public record TextPosition(int line, int column, int length) {
 
     /// Validates that line and column are non-negative.
-    /// 
+    ///
     /// @param line   0-based source line index
     /// @param column 0-based character offset within the line
     public TextPosition(final int line, final int column) {
@@ -24,12 +24,15 @@ public record TextPosition(int line, int column, int length) {
 
     /// Validates that line and column are non-negative.
     public TextPosition {
-        if (line < 0)
+        if (line < 0) {
             throw new IllegalArgumentException("line must be >= 0, got: " + line);
-        if (column < 0)
+        }
+        if (column < 0) {
             throw new IllegalArgumentException("column must be >= 0, got: " + column);
-        if (length < 0)
+        }
+        if (length < 0) {
             throw new IllegalArgumentException("length must be >= 0, got: " + length);
+        }
     }
 
     /// {@return 1-based line number for error messages and user-visible output}

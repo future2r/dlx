@@ -58,12 +58,14 @@ final class HazardDetectionUnit {
         requireNonNull(idEx, "idEx must not be null");
         requireNonNull(ifId, "ifId must not be null");
         // Condition 1: the instruction in EX must be a load.
-        if (!idEx.ctrl().memory().memRead())
+        if (!idEx.ctrl().memory().memRead()) {
             return false;
+        }
 
         // Condition 2: a load to R0 can never cause a hazard.
-        if (idEx.rd() == 0)
+        if (idEx.rd() == 0) {
             return false;
+        }
 
         // Extract the register indices from the raw instruction word in the
         // IF/ID latch. We do this instead of using decoded fields because

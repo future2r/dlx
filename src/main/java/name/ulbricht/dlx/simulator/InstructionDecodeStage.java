@@ -140,10 +140,12 @@ final class InstructionDecodeStage {
     /// @param ctrl the control signals already generated for that instruction
     /// @return the destination register index (0 = no write-back)
     private static int destinationReg(final ImmediateInstruction i, final ControlSignals ctrl) {
-        if (!ctrl.regWrite())
+        if (!ctrl.regWrite()) {
             return 0; // store / branch / JR / trap
-        if (ctrl.flow().jalLink())
+        }
+        if (ctrl.flow().jalLink()) {
             return 31; // JALR implicitly links to R31
+        }
         return i.rd();
     }
 }

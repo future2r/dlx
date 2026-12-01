@@ -1,6 +1,6 @@
 package name.ulbricht.dlx.ui.scene;
 
-/// Theme options for the user interface. 
+/// Theme options for the user interface.
 public enum Theme {
 
     /// Automatically select the theme based on the system settings.

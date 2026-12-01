@@ -26,12 +26,12 @@ final class ALUTest {
     @Test
     void bitwiseAndShiftOpsNeverSetOverflow() {
         for (final var op : new ALU.Operation[] {
-                ALU.Operation.AND, ALU.Operation.OR, ALU.Operation.XOR,
-                ALU.Operation.SLL, ALU.Operation.SRL, ALU.Operation.SRA,
-                ALU.Operation.SEQ, ALU.Operation.SNE,
-                ALU.Operation.SLT, ALU.Operation.SGT,
-                ALU.Operation.SLE, ALU.Operation.SGE,
-                ALU.Operation.PASS_B
+            ALU.Operation.AND, ALU.Operation.OR, ALU.Operation.XOR,
+            ALU.Operation.SLL, ALU.Operation.SRL, ALU.Operation.SRA,
+            ALU.Operation.SEQ, ALU.Operation.SNE,
+            ALU.Operation.SLT, ALU.Operation.SGT,
+            ALU.Operation.SLE, ALU.Operation.SGE,
+            ALU.Operation.PASS_B
         }) {
             assertFalse(exec(op, Integer.MAX_VALUE, Integer.MAX_VALUE).overflow(),
                     op + " must never set overflow");

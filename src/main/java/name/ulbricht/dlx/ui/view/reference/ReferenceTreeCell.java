@@ -19,7 +19,7 @@ final class ReferenceTreeCell extends TreeCell<ReferenceItem> {
         } else {
             setText(item.label());
             final var isGroup = switch (item) {
-                case final ReferenceItem.TopCategory _,final ReferenceItem.InstructionGroup _,final ReferenceItem.DirectiveGroup _ ->
+                case ReferenceItem.TopCategory _, ReferenceItem.InstructionGroup _, ReferenceItem.DirectiveGroup _ ->
                     true;
                 default -> false;
             };

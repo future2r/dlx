@@ -26,11 +26,6 @@ public interface ReadOnlyMemory {
             }
 
             @Override
-            public int loadHalfWord(final int addr) {
-                return memory.loadHalfWord(addr);
-            }
-
-            @Override
             public int loadByteU(final int addr) {
                 return memory.loadByteU(addr);
             }
@@ -57,21 +52,12 @@ public interface ReadOnlyMemory {
     ///
     /// @param addr the byte address of the most-significant byte; must be a valid
     ///             address with at least 4 bytes remaining
-    int loadWord(final int addr);
+    int loadWord(int addr);
 
     /// {@return a 32-bit zero-extended byte from `addr`}
     ///
     /// @param addr the byte address; must be a valid address
-    int loadByteU(final int addr);
-
-    /// {@return a 32-bit sign-extended half-word from `addr`}
-    ///
-    /// The two bytes are assembled and cast to `short` so that Java's implicit
-    /// widening sign-extends the value to 32 bits.
-    ///
-    /// @param addr the byte address of the most-significant byte; must be a valid
-    ///             address with at least 2 bytes remaining
-    int loadHalfWord(final int addr);
+    int loadByteU(int addr);
 
     /// Adds a listener for memory access.
     ///

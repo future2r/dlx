@@ -4,7 +4,7 @@ import javafx.scene.control.TableCell;
 import name.ulbricht.dlx.ui.util.FormatUtil;
 
 /// Table cells that displays a hexadecimal value.
-/// 
+///
 /// @param <S> the type of the row item
 public class HexadecimalTableCell<S> extends TableCell<S, Integer> {
 

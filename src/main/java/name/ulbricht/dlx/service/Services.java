@@ -11,22 +11,25 @@ public final class Services {
 
     /// {@return the shared user preferences instance}
     public static UserPreferences userPreferences() {
-        if (userPreferences == null)
+        if (userPreferences == null) {
             userPreferences = new UserPreferences();
+        }
         return userPreferences;
     }
 
     /// {@return the shared logging service instance}
     public static Logging logging() {
-        if (logging == null)
+        if (logging == null) {
             logging = new Logging();
+        }
         return logging;
     }
 
     /// {@return the shared console service instance}
     public static Console console() {
-        if (console == null)
+        if (console == null) {
             console = new Console();
+        }
         return console;
     }
 

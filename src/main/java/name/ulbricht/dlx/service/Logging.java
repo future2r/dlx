@@ -19,15 +19,16 @@ public final class Logging {
     /// Maximum number of records retained in this store.
     private static final int MAX_ENTRIES = 100;
 
-    private static final Logger rootLogger = Logger.getLogger("name.ulbricht.dlx");
+    private static final Logger ROOT_LOGGER = Logger.getLogger("name.ulbricht.dlx");
 
     /// Initializes the logging system.
     public static void initLogging() {
         // Load logging configuration from the bundled properties file
         try (var is = Logging.class.getResourceAsStream("/name/ulbricht/dlx/logging.properties")) {
-            if (is != null)
+            if (is != null) {
                 LogManager.getLogManager().readConfiguration(is);
-        } catch (final Exception _) {
+            }
+        } catch (Exception _) {
             // Fall back to JVM defaults
         }
 
@@ -41,17 +42,18 @@ public final class Logging {
 
     /// Applies the current log level preference to the 'java.util.logging' root
     /// logger.
-    /// 
+    ///
     /// @param level The log level to apply.
     private static void applyLogLevel(final System.Logger.Level level) {
         final var utilLevel = convertLevel(level);
-        rootLogger.setLevel(utilLevel);
-        for (final var handler : rootLogger.getHandlers())
+        ROOT_LOGGER.setLevel(utilLevel);
+        for (final var handler : ROOT_LOGGER.getHandlers()) {
             handler.setLevel(utilLevel);
+        }
     }
 
     /// Converts a [System.Logger.Level] to a [java.util.logging.Level].
-    /// 
+    ///
     /// @param level The [System.Logger.Level] to convert.
     /// @return The corresponding [java.util.logging.Level].
     private static Level convertLevel(final System.Logger.Level level) {
@@ -73,8 +75,9 @@ public final class Logging {
 
         @Override
         public void publish(final LogRecord record) {
-            if (record != null && isLoggable(record))
+            if (record != null && isLoggable(record)) {
                 append(record);
+            }
         }
 
         @Override
@@ -92,13 +95,13 @@ public final class Logging {
     /// records into this store.
     public Logging() {
         this.handler.setLevel(Level.ALL);
-        rootLogger.addHandler(this.handler);
+        ROOT_LOGGER.addHandler(this.handler);
     }
 
     /// Removes this instance's handler from the root logger. Call this when the
     /// service is no longer needed to release the registration.
     public void dispose() {
-        rootLogger.removeHandler(this.handler);
+        ROOT_LOGGER.removeHandler(this.handler);
     }
 
     /// Returns an immutable snapshot of the currently retained records.
@@ -112,8 +115,9 @@ public final class Logging {
     public void clear() {
         final List<LogRecord> removed;
         synchronized (this.records) {
-            if (this.records.isEmpty())
+            if (this.records.isEmpty()) {
                 return;
+            }
 
             removed = List.copyOf(this.records);
             this.records.clear();
@@ -153,8 +157,9 @@ public final class Logging {
     private void notifyListeners(final Change change) {
         final List<LogListener> currentListeners;
         synchronized (this) {
-            if (this.listeners.isEmpty())
+            if (this.listeners.isEmpty()) {
                 return;
+            }
             currentListeners = List.copyOf(this.listeners);
         }
 

@@ -257,8 +257,9 @@ public final class EditorViewModel implements SourceOrigin {
         final var fileName = "example.s";
         final String example;
         try (var in = getClass().getResourceAsStream(fileName)) {
-            if (in == null)
+            if (in == null) {
                 throw new FileNotFoundException(fileName);
+            }
             example = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
 

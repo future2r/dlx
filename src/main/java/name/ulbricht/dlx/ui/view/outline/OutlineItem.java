@@ -42,7 +42,7 @@ public final class OutlineItem {
         return values.stream()
                 .map(value -> switch (value) {
                     case final Number n -> n.toString();
-                    case final String s -> String.format("\"%s\"", s);
+                    case final String s -> "\"%s\"".formatted(s);
                     default -> throw new IllegalStateException("Unexpected value type: " + value.getClass().getName());
                 })
                 .collect(Collectors.joining(", "));

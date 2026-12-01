@@ -112,7 +112,8 @@ final class ALU {
     /// @param value    the 32-bit result of the ALU operation
     /// @param overflow `true` if a signed arithmetic overflow occurred;
     ///                 always `false` for non-arithmetic or unsigned operations
-    record Result(int value, boolean overflow) {}
+    record Result(int value, boolean overflow) {
+    }
 
     /// Executes `op` on operands `a` (first/left) and `b` (second/right)
     /// and returns the result.
@@ -126,7 +127,7 @@ final class ALU {
     @SuppressWarnings({"static-method", "checkstyle:CyclomaticComplexity"})
     Result execute(final Operation op, final int a, final int b) {
         requireNonNull(op, "op must not be null");
-        
+
         return switch (op) {
 
             case ADD -> {

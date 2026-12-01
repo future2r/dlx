@@ -19,8 +19,9 @@ public final class Index {
     ///
     /// @param max the maximum value for the index, must not be negative
     public Index(@NamedArg("max") final int max) {
-        if (max < 0)
+        if (max < 0) {
             throw new IllegalArgumentException("max must not be negative");
+        }
         this.max = max;
     }
 

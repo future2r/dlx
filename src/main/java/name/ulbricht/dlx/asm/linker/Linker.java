@@ -41,7 +41,7 @@ import name.ulbricht.dlx.util.TextPosition;
 /// contributes a single [SourceUnit] to [LinkedProgram#units].
 public final class Linker {
 
-    private static final System.Logger log = System.getLogger(Linker.class.getName());
+    private static final System.Logger LOG = System.getLogger(Linker.class.getName());
 
     /// Creates a new linker.
     public Linker() {
@@ -72,7 +72,7 @@ public final class Linker {
         requireNonNull(masterSource, "masterSource must not be null");
         requireNonNull(buffers, "buffers must not be null");
 
-        log.log(System.Logger.Level.INFO, "Starting linking of program " + masterId + ".");
+        LOG.log(System.Logger.Level.INFO, "Starting linking of program " + masterId + ".");
 
         final var state = new State(buffers);
 
@@ -94,9 +94,9 @@ public final class Linker {
         final var errorCount = state.diagnostics.stream()
                 .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
         if (errorCount == 0) {
-            log.log(System.Logger.Level.INFO, "Linking of program " + masterId + " completed successfully.");
+            LOG.log(System.Logger.Level.INFO, "Linking of program " + masterId + " completed successfully.");
         } else {
-            log.log(System.Logger.Level.WARNING,
+            LOG.log(System.Logger.Level.WARNING,
                     "Linking of program " + masterId + " completed with " + errorCount + " error(s).");
         }
 
@@ -180,7 +180,7 @@ public final class Linker {
                 return null;
             }
             return canonical;
-        } catch (final IOException _) {
+        } catch (IOException _) {
             state.diagnostics.add(linkerError(inc.directive(), parent.id(),
                     "Cannot find include file: " + resolved));
             return null;
@@ -250,7 +250,7 @@ public final class Linker {
     private static Path safeAsPath(final String raw) {
         try {
             return Path.of(raw);
-        } catch (final InvalidPathException _) {
+        } catch (InvalidPathException _) {
             return null;
         }
     }
@@ -261,7 +261,7 @@ public final class Linker {
         }
         try {
             return path.toRealPath();
-        } catch (final IOException _) {
+        } catch (IOException _) {
             return null;
         }
     }

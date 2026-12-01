@@ -29,7 +29,7 @@ public final class RunService extends Service<Void> {
     }
 
     /// Sets the processor to run.
-    /// 
+    ///
     /// @param processor the processor to run; must not be `null`
     public void setProcessor(final CPU processor) {
         processorProperty().set(processor);
@@ -46,7 +46,7 @@ public final class RunService extends Service<Void> {
     }
 
     /// Sets whether to run in debug mode.
-    /// 
+    ///
     /// @param debug whether to run in debug mode
     public void setDebug(final boolean debug) {
         debugProperty().set(debug);
@@ -64,10 +64,11 @@ public final class RunService extends Service<Void> {
             @Override
             protected Void call() throws Exception {
 
-                if (currentDebug)
+                if (currentDebug) {
                     currentProcessor.step();
-                else
+                } else {
                     currentProcessor.run();
+                }
 
                 return null;
             }

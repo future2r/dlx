@@ -46,8 +46,9 @@ public final class ProblemsViewModel {
     void addSource(final SourceOrigin source) {
         requireNonNull(source);
         final var id = source.id();
-        if (this.sourceBindings.containsKey(id))
+        if (this.sourceBindings.containsKey(id)) {
             return;
+        }
 
         final var originItem = new SourceOriginItem(source);
         final var treeItem = new TreeItem<ProblemItem>(originItem);
@@ -122,17 +123,18 @@ public final class ProblemsViewModel {
     }
 
     private static void disposeBinding(final SourceBinding binding) {
-        if (binding.diagnosticsSubscription != null)
+        if (binding.diagnosticsSubscription != null) {
             binding.diagnosticsSubscription.unsubscribe();
+        }
         binding.originItem.dispose();
     }
 
     private static final class SourceBinding {
 
-        final SourceOrigin source;
-        final SourceOriginItem originItem;
-        final TreeItem<ProblemItem> treeItem;
-        Subscription diagnosticsSubscription;
+        private final SourceOrigin source;
+        private final SourceOriginItem originItem;
+        private final TreeItem<ProblemItem> treeItem;
+        private Subscription diagnosticsSubscription;
 
         SourceBinding(final SourceOrigin source, final SourceOriginItem originItem,
                 final TreeItem<ProblemItem> treeItem) {

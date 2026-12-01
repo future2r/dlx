@@ -9,7 +9,7 @@ public interface RegisterAccessListener {
     /// Event describing an access to a register. For a [Access#READ] access the
     /// value contains the current value of the register, for a [Access#WRITE] access
     /// the value contains the new value of the register.
-    /// 
+    ///
     /// @param type  the type of access (read or write)
     /// @param index the index of the accessed register
     /// @param value the value involved in the access

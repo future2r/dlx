@@ -132,12 +132,14 @@ public final class EditorController {
         this.sourceCodeArea.moveDocumentStart();
 
         final var line = position.line();
-        for (var i = 0; i < line; i++)
+        for (var i = 0; i < line; i++) {
             this.sourceCodeArea.moveParagraphDown();
+        }
 
         final var column = position.column();
-        for (var i = 0; i < column; i++)
+        for (var i = 0; i < column; i++) {
             this.sourceCodeArea.moveRight();
+        }
 
     }
 

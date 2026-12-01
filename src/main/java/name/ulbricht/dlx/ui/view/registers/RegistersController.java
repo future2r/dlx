@@ -23,7 +23,7 @@ public final class RegistersController {
     private TableView<RegisterItem> registersTable;
 
     /// Creates a new registers controller instance.
-    /// 
+    ///
     /// @param activeProcessor the observable value providing the currently
     ///                        active processor
     public RegistersController(final ObservableValue<CPU> activeProcessor) {

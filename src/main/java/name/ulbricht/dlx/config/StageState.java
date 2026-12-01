@@ -14,7 +14,7 @@ package name.ulbricht.dlx.config;
 public record StageState(boolean maximized, int x, int y, int width, int height) {
 
     /// Creates a stage state representing a maximized stage.
-    /// 
+    ///
     /// @return a stage state representing a maximized stage
     public static StageState ofMaximized() {
         return new StageState(true, UNDEFINED, UNDEFINED, UNDEFINED, UNDEFINED);
@@ -22,7 +22,7 @@ public record StageState(boolean maximized, int x, int y, int width, int height)
 
     /// Creates a stage state representing a normal (not maximized) stage with the
     /// given position and size.
-    /// 
+    ///
     /// @param x      the x-coordinate of the stage
     /// @param y      the y-coordinate of the stage
     /// @param width  the width of the stage

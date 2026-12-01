@@ -1,83 +1,106 @@
 # DLX Simulator
 
-This project is about simulating that processor using Java and JavaFX.
+Simulator for the DLX RISC processor with Java 27 and JavaFX 27: an assembler for DLX source files
+and a CPU with a classic 5-stage pipeline, shown in a desktop application with editor, registers,
+memory and pipeline views.
 
-## What You'll Find in This Project
+## What you'll find in this project
 
-This project is also intended as a programming tutorial. Here is what it demonstrates from a developer's perspective:
+This project is also intended as a programming tutorial. Here is what it demonstrates from a
+developer's perspective:
 
-- **Modern Java** — Sealed types, records, pattern matching, and switch expressions
-- **JavaFX & MVVM** — Property binding, FXML with factory-based dependency injection, and syntax highlighting via incubator rich text modules
-- **Java Module System** — Single application module with selective package opening for JavaFX reflection
-- **Theming** — Light, dark, and auto theme switching with CSS stylesheet swapping based on system preferences
-- **Internationalization** — Resource bundles for English and German, integrated with FXML property references
-- **Testing** — JUnit with parameterized tests, integration tests, and in-memory preference mocks
-- **Build & Packaging** — Maven Wrapper, toolchains for JDK management, and profiles for jlink runtime images and jpackage native installers
-- **CI/CD** — GitHub Actions workflow with branch-based triggers
-- **Code Quality** — All compiler warnings as errors, strict Javadoc linting for accessibility, HTML, syntax, and references
-- **Compiler Pipeline** — Four-stage assembler (lexer, linker, parser, compiler) with algebraic data types for tokens, AST nodes, and operands; the linker resolves cross-file `.include` directives and preserves per-file diagnostic attribution
-- **CPU Simulation** — 5-stage pipeline with hazard detection, data forwarding, and snapshot-then-commit execution model
+- **Modern Java**: sealed types, records, pattern matching and switch expressions
+- **JavaFX and MVVM**: property binding, FXML with factory-based dependency injection, and syntax
+  highlighting via the incubator rich text modules
+- **Java Module System**: a single application module with selective package opening for JavaFX
+  reflection
+- **Theming**: light, dark and automatic theme switching with CSS stylesheet swapping based on
+  system preferences
+- **Internationalization**: resource bundles for English and German, integrated with FXML property
+  references
+- **Testing**: JUnit with parameterized tests, pipeline tests over the example programs, and
+  in-memory preference mocks
+- **Compiler pipeline**: four-stage assembler (lexer, linker, parser, compiler) with algebraic data
+  types for tokens, AST nodes and operands; the linker resolves cross-file `.include` directives
+  and preserves per-file diagnostic attribution
+- **CPU simulation**: 5-stage pipeline with hazard detection, data forwarding and a
+  snapshot-then-commit execution model
 
-## Development
+## Requirements
 
-### Prerequisites
+- JDK 27, with `JAVA_HOME` pointing to it: Maven runs on it.
+- An entry for this JDK in `~/.m2/toolchains.xml`: compiling, testing, running and packaging use it.
 
-- **Any JDK** installed and `JAVA_HOME` pointing to it. The Maven wrapper uses this JDK to bootstrap Maven itself.
-- **JDK 26** (OpenJDK) registered in a [Maven toolchain](https://maven.apache.org/guides/mini/guide-using-toolchains.html). The build selects the correct JDK via the `maven-toolchains-plugin`, so your `JAVA_HOME` JDK does not need to be version 26. Add the following to your `~/.m2/toolchains.xml`:
+  ```xml
+  <toolchains>
+      <toolchain>
+          <type>jdk</type>
+          <provides>
+              <version>27</version>
+          </provides>
+          <configuration>
+              <jdkHome>/path/to/jdk-27</jdkHome>
+          </configuration>
+      </toolchain>
+  </toolchains>
+  ```
 
-```xml
-<toolchains>
-  <toolchain>
-    <type>jdk</type>
-    <provides>
-      <version>26</version>
-      <vendor>openjdk</vendor>
-    </provides>
-    <configuration>
-      <jdkHome>C:\path\to\jdk-26</jdkHome>
-    </configuration>
-  </toolchain>
-</toolchains>
-```
+Maven itself is provided by the Maven Wrapper.
 
-### Build
+## Build and run
 
-The project uses the [Maven Wrapper](https://maven.apache.org/wrapper/), so you do **not** need Maven installed. The wrapper automatically downloads the required Maven version on first use.
+| Command | Result |
+|---|---|
+| `./mvnw verify` | Compiles (warnings are errors), checks the code style with Checkstyle, runs the tests, checks the Javadoc for completeness |
+| `./mvnw compile exec:exec` | Starts the simulator |
+| `./mvnw -Ppackage package` | Runtime image (`target/image`), application folder (`target/dist/DLX-Simulator`) and its ZIP |
 
-```powershell
-.\mvnw compile       # compile sources and generate Javadoc
-.\mvnw test          # run unit tests
-.\mvnw javafx:run    # start the JavaFX application
-.\mvnw package       # build JAR in target/lib/
-.\mvnw clean         # remove build artifacts
-```
+On Windows use `mvnw.cmd` instead of `./mvnw`.
 
-### Editing
-
-The recommended editor is [Visual Studio Code](https://code.visualstudio.com/) with the Java extensions.
-
-1. Open the workspace file `dlx.code-workspace` in VS Code.
-2. Install the recommended extensions when prompted.
-3. Use the pre-configured launch configuration to run the application.
-
-### Using
+## Using
 
 1. Open a DLX source file from `assets/examples`.
 2. Choose *Compile and Load*.
 3. Choose *Run*.
-4. Watch the magic happen! 😉
+4. Watch the pipeline, registers and memory change.
 
-### Source file syntax
+## Source file syntax
 
-A DLX source file is a stream of lines containing labels, instructions, comments, and assembler directives:
+A DLX source file is a stream of lines containing labels, instructions, comments and assembler
+directives:
 
 - **Segments**: `.data` and `.text` switch between data and code sections.
 - **Data declarations**: `.word`, `.half`, `.byte`, `.ascii`, `.asciiz`, `.space`, `.align`.
 - **Includes**: `.include "relative/path.s"` splices another source file in at this point.
-  - The path is resolved relative to the directory of the **including** file (the master for top-level includes; the included file for nested ones).
-  - Absolute paths are rejected. So is including from an unsaved master, since there is no directory to resolve against — save the master first.
-  - Includes can be nested arbitrarily; cycles are detected and reported as a diagnostic. The same file may be included more than once; it is loaded just once but its contents are spliced in at every inclusion point.
-  - If an included file is open in another editor tab with unsaved changes, the linker uses the live buffer rather than the on-disk content, so errors update as you type.
-  - Errors in an included file are attributed to that file in the Problems view — clicking one opens the file (loading it into a new tab if needed) and jumps to the line.
+  - The path is resolved relative to the directory of the **including** file (the master for
+    top-level includes; the included file for nested ones).
+  - Absolute paths are rejected. So is including from an unsaved master, since there is no
+    directory to resolve against; save the master first.
+  - Includes can be nested arbitrarily; cycles are detected and reported as a diagnostic. The same
+    file may be included more than once; it is loaded just once but its contents are spliced in at
+    every inclusion point.
+  - If an included file is open in another editor tab with unsaved changes, the linker uses the
+    live buffer rather than the on-disk content, so errors update as you type.
+  - Errors in an included file are attributed to that file in the Problems view; clicking one opens
+    the file (loading it into a new tab if needed) and jumps to the line.
 
-See [`assets/examples/include_main.s`](assets/examples/include_main.s) and [`assets/examples/include_utils.s`](assets/examples/include_utils.s) for a minimal include pair.
+See [`assets/examples/include_main.s`](assets/examples/include_main.s) and
+[`assets/examples/include_utils.s`](assets/examples/include_utils.s) for a minimal include pair.
+
+## Assets
+
+- `assets/examples`: example DLX programs (also used by the tests).
+- `assets/design`: the original splash image. The application loads its splash screen from
+  `src/main/resources/name/ulbricht/dlx/ui/image/splash.png`.
+
+## Icons
+
+The application icon (a processor chip: a dark grey package with five pins on every side and an
+orange die) is drawn by `tools/IconGenerator.java`. Regenerate it from the project root with
+`java tools/IconGenerator.java` (JDK 27). It overwrites the window icons
+`src/main/resources/name/ulbricht/dlx/icons/app-<size>.png` (16 to 256 pixels) and the jpackage icons
+`src/packaging/windows/dlx.ico`, `src/packaging/linux/dlx.png` and `src/packaging/macos/dlx.icns`.
+
+## License
+
+[MIT License](LICENSE)

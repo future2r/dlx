@@ -213,14 +213,15 @@ public final class CPU {
     /// The five stages are evaluated in reverse pipeline order (WB first, IF last)
     /// so that each stage's output is available as a forwarding source for earlier
     /// stages within the same cycle.
-    /// 
+    ///
     /// @throws InterruptedException if the thread is interrupted while sleeping to
     ///                              simulate stage processing time
     public void step() throws InterruptedException {
 
         // A halted CPU does nothing.
-        if (this.halted)
+        if (this.halted) {
             return;
+        }
 
         notifyCycleListeners(CycleListener.CycleState.START);
 
@@ -270,8 +271,9 @@ public final class CPU {
     }
 
     private IdExLatch decodeNextIdEx(final boolean stall, final boolean trapFlush) {
-        if (stall)
+        if (stall) {
             return IdExLatch.BUBBLE;
+        }
         if (trapFlush) {
             // The trap flush allows the already-fetched instruction in IF/ID to advance
             // (needed for trap 1 / trap 0 sequences). However, if IF/ID holds a data word
@@ -279,7 +281,7 @@ public final class CPU {
             // decoder will throw. Treat any such word as a bubble — it will never commit.
             try {
                 return InstructionDecodeStage.execute(this.ifId, this.registers);
-            } catch (final IllegalArgumentException _) {
+            } catch (IllegalArgumentException _) {
                 return IdExLatch.BUBBLE;
             }
         }
@@ -364,7 +366,7 @@ public final class CPU {
     ///
     /// Equivalent to `run(Long.MAX_VALUE)`. A program that never executes a `trap 0`
     /// instruction will cause this method to loop indefinitely.
-    /// 
+    ///
     /// @throws InterruptedException if the thread is interrupted while sleeping to
     ///                              simulate stage processing time
     public void run() throws InterruptedException {
@@ -436,8 +438,9 @@ public final class CPU {
     private void notifyCycleListeners(final CycleListener.CycleState state) {
         final List<CycleListener> current;
         synchronized (this) {
-            if (this.cycleListeners.isEmpty())
+            if (this.cycleListeners.isEmpty()) {
                 return;
+            }
             current = List.copyOf(this.cycleListeners);
         }
         final var pipeline = new PipelineSnapshot(this.ifId, this.idEx, this.exMem, this.memWb);
@@ -448,8 +451,9 @@ public final class CPU {
     private void notifyTrapListeners(final int trapNumber) {
         final List<TrapListener> currentListeners;
         synchronized (this) {
-            if (this.trapListeners.isEmpty())
+            if (this.trapListeners.isEmpty()) {
                 return;
+            }
             currentListeners = List.copyOf(this.trapListeners);
         }
 

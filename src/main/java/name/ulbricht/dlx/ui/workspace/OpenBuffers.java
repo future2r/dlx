@@ -70,7 +70,7 @@ public final class OpenBuffers implements BufferProvider {
             final Path editorCanonical;
             try {
                 editorCanonical = file.toRealPath();
-            } catch (final IOException _) {
+            } catch (IOException _) {
                 continue;
             }
             if (editorCanonical.equals(canonical)) {

@@ -5,7 +5,7 @@ str:    .asciiz "Hello World!"    ; null-terminated string to convert
 
         .text
         addi    r4, r0, str       ; r4 = address of string
-	trap    3                 ; print the original text
+        trap    3                 ; print the original text
 
 loop:   lb      r2, 0(r4)         ; load current character
         beqz    r2, done          ; null terminator → end of string

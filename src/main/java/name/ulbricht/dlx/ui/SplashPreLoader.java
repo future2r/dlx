@@ -10,7 +10,7 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import name.ulbricht.dlx.ui.i18n.Messages;
-import name.ulbricht.dlx.ui.stage.Stages;
+import name.ulbricht.dlx.ui.stage.AppIcons;
 
 /// Shows the splash screen using the preloader feature. The fully specified
 /// name of this class must be set to the system property `javafx.preloader` in
@@ -38,7 +38,7 @@ public final class SplashPreLoader extends Preloader {
 
         // Configure the stage
         stage.initStyle(StageStyle.UNDECORATED);
-        Stages.initStageIcons(stage);
+        AppIcons.apply(stage);
         stage.setTitle(Messages.getString("splash.title"));
         stage.setScene(scene);
         stage.centerOnScreen();
@@ -53,7 +53,7 @@ public final class SplashPreLoader extends Preloader {
 
     @Override
     public void handleApplicationNotification(final PreloaderNotification info) {
-        if (info instanceof final AppShownNotification _) {
+        if (info instanceof AppShownNotification _) {
             preloaderStage.hide();
         }
     }

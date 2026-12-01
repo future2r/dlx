@@ -30,7 +30,7 @@ import name.ulbricht.dlx.simulator.OperationCode;
 /// computes section sizes, pass 2 emits the binary.
 public final class Compiler {
 
-    private static final System.Logger log = System.getLogger(Compiler.class.getName());
+    private static final System.Logger LOG = System.getLogger(Compiler.class.getName());
 
     private final List<Diagnostic> diagnostics = new ArrayList<>();
     private final Map<String, Integer> symbols = new LinkedHashMap<>();
@@ -46,7 +46,7 @@ public final class Compiler {
     public CompiledProgram compile(final ParsedProgram parsed) {
         requireNonNull(parsed);
 
-        log.log(System.Logger.Level.INFO, "Starting compilation of program " + parsed.id() + ".");
+        LOG.log(System.Logger.Level.INFO, "Starting compilation of program " + parsed.id() + ".");
 
         this.diagnostics.clear();
         this.symbols.clear();
@@ -91,12 +91,12 @@ public final class Compiler {
         if (hasErrors()) {
             final var errorCount = this.diagnostics.stream()
                     .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
-            log.log(System.Logger.Level.ERROR, "Compilation of program " + parsed.id()
+            LOG.log(System.Logger.Level.ERROR, "Compilation of program " + parsed.id()
                     + " failed with " + errorCount + " error(s); no program produced.");
             return new CompiledProgram(parsed.id(), new byte[0], this.diagnostics);
         }
 
-        log.log(System.Logger.Level.INFO,
+        LOG.log(System.Logger.Level.INFO,
                 "Compilation of program " + parsed.id() + " completed successfully.");
         return new CompiledProgram(parsed.id(), program, this.diagnostics);
     }
@@ -207,54 +207,64 @@ public final class Compiler {
     }
 
     private int encodeRFormat(final ParsedInstruction instr, final FunctionCode func) {
-        if (!checkOperandCount(instr, 3))
+        if (!checkOperandCount(instr, 3)) {
             return 0;
+        }
         final var rd = expectRegister(instr, 0);
         final var rs1 = expectRegister(instr, 1);
         final var rs2 = expectRegister(instr, 2);
-        if (rd < 0 || rs1 < 0 || rs2 < 0)
+        if (rd < 0 || rs1 < 0 || rs2 < 0) {
             return 0;
+        }
         return encodeR(rs1, rs2, rd, func.code());
     }
 
     private int encodeIArith(final ParsedInstruction instr, final OperationCode opcode) {
-        if (!checkOperandCount(instr, 3))
+        if (!checkOperandCount(instr, 3)) {
             return 0;
+        }
         final var rd = expectRegister(instr, 0);
         final var rs1 = expectRegister(instr, 1);
         final var imm = resolveImmediate(instr, 2);
-        if (rd < 0 || rs1 < 0)
+        if (rd < 0 || rs1 < 0) {
             return 0;
+        }
         return encodeI(opcode.code(), rs1, rd, imm);
     }
 
     private int encodeILoad(final ParsedInstruction instr, final OperationCode opcode) {
-        if (!checkOperandCount(instr, 2))
+        if (!checkOperandCount(instr, 2)) {
             return 0;
+        }
         final var rd = expectRegister(instr, 0);
         final var mem = resolveMemory(instr, 1);
-        if (rd < 0 || mem == null)
+        if (rd < 0 || mem == null) {
             return 0;
+        }
         return encodeI(opcode.code(), mem[1], rd, mem[0]);
     }
 
     private int encodeIStore(final ParsedInstruction instr, final OperationCode opcode) {
-        if (!checkOperandCount(instr, 2))
+        if (!checkOperandCount(instr, 2)) {
             return 0;
+        }
         final var mem = resolveMemory(instr, 0);
         final var dataReg = expectRegister(instr, 1);
-        if (mem == null || dataReg < 0)
+        if (mem == null || dataReg < 0) {
             return 0;
+        }
         return encodeI(opcode.code(), mem[1], dataReg, mem[0]);
     }
 
     private int encodeIBranch(final ParsedInstruction instr, final OperationCode opcode, final int addr) {
-        if (!checkOperandCount(instr, 2))
+        if (!checkOperandCount(instr, 2)) {
             return 0;
+        }
         final var rs1 = expectRegister(instr, 0);
         final var offset = resolveBranchTarget(instr, 1, addr);
-        if (rs1 < 0)
+        if (rs1 < 0) {
             return 0;
+        }
         if (offset < Short.MIN_VALUE || offset > Short.MAX_VALUE) {
             addError("Branch offset out of 16-bit signed range", instr);
         }
@@ -262,34 +272,40 @@ public final class Compiler {
     }
 
     private int encodeIJumpReg(final ParsedInstruction instr, final OperationCode opcode) {
-        if (!checkOperandCount(instr, 1))
+        if (!checkOperandCount(instr, 1)) {
             return 0;
+        }
         final var rs1 = expectRegister(instr, 0);
-        if (rs1 < 0)
+        if (rs1 < 0) {
             return 0;
+        }
         return encodeI(opcode.code(), rs1, 0, 0);
     }
 
     private int encodeILhi(final ParsedInstruction instr) {
-        if (!checkOperandCount(instr, 2))
+        if (!checkOperandCount(instr, 2)) {
             return 0;
+        }
         final var rd = expectRegister(instr, 0);
         final var imm = resolveImmediate(instr, 1);
-        if (rd < 0)
+        if (rd < 0) {
             return 0;
+        }
         return encodeI(OperationCode.LHI.code(), 0, rd, imm);
     }
 
     private int encodeTrap(final ParsedInstruction instr) {
-        if (!checkOperandCount(instr, 1))
+        if (!checkOperandCount(instr, 1)) {
             return 0;
+        }
         final var imm = resolveImmediate(instr, 0);
         return encodeI(OperationCode.TRAP.code(), 0, 0, imm);
     }
 
     private int encodeJFormat(final ParsedInstruction instr, final OperationCode opcode, final int addr) {
-        if (!checkOperandCount(instr, 1))
+        if (!checkOperandCount(instr, 1)) {
             return 0;
+        }
         final var distance = resolveBranchTarget(instr, 0, addr);
         final var minDist = -(1 << 25);
         final var maxDist = (1 << 25) - 1;

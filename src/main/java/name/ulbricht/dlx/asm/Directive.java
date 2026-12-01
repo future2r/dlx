@@ -1,7 +1,6 @@
 package name.ulbricht.dlx.asm;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -11,8 +10,7 @@ import java.util.stream.Stream;
 /// lexer (token classification), parser (directive dispatch), and compiler
 /// (data emission).
 ///
-/// Use [#fromName(String)] for an O(1) lookup by lowercase name, or
-/// [#isKnown(String)] for a fast membership test.
+/// Use [#isKnown(String)] for a fast O(1) membership test by lowercase name.
 public enum Directive {
 
     // -------------------------------------------------------------------------
@@ -65,7 +63,7 @@ public enum Directive {
     // Fields and lookup
     // -------------------------------------------------------------------------
 
-    
+
     private final String directiveName;
 
     /// Constructs a directive constant.
@@ -82,14 +80,6 @@ public enum Directive {
     /// O(1) lookup table keyed by lowercase directive name.
     private static final Map<String, Directive> BY_NAME =
             Stream.of(values()).collect(Collectors.toUnmodifiableMap(d -> d.directiveName, d -> d));
-
-    /// Returns the directive whose [#directiveName] equals the given string.
-    ///
-    /// @param name a lowercase directive name such as `"word"` or `"data"`
-    /// @return the matching constant, or empty if unknown
-    public static Optional<Directive> fromName(final String name) {
-        return Optional.ofNullable(BY_NAME.get(name));
-    }
 
     /// Tests whether the given string is a known directive name.
     ///

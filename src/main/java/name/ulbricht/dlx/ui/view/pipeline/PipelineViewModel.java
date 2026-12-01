@@ -249,8 +249,9 @@ public final class PipelineViewModel implements CycleListener {
 
     @Override
     public void onCycle(final CycleListener.Cycle cycle) {
-        if (cycle.state() == CycleListener.CycleState.END)
+        if (cycle.state() == CycleListener.CycleState.END) {
             this.uiExecutor.execute(() -> updateFromSnapshot(cycle.pipeline()));
+        }
     }
 
     private void processorChanged(final CPU oldProcessor, final CPU newProcessor) {

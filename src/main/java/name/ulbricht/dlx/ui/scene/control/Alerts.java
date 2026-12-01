@@ -4,12 +4,13 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
 import javafx.scene.control.ButtonType;
 import javafx.stage.Window;
+import name.ulbricht.dlx.ui.stage.AppIcons;
 
 /// Utility class for creating and managing alert dialogs in the application.
 public final class Alerts {
 
     /// Creates an information alert with the specified owner and message.
-    /// 
+    ///
     /// @param owner the owner window of the alert
     /// @param msg   the message to display in the alert
     /// @return the created Alert instance
@@ -18,6 +19,7 @@ public final class Alerts {
         alert.initOwner(owner);
         alert.setHeaderText(null);
         alert.setContentText(msg);
+        AppIcons.apply(alert);
 
         return alert;
     }
@@ -32,6 +34,7 @@ public final class Alerts {
         alert.initOwner(owner);
         alert.setHeaderText(null);
         alert.setContentText(msg);
+        AppIcons.apply(alert);
 
         return alert;
     }
@@ -46,6 +49,7 @@ public final class Alerts {
         alert.initOwner(owner);
         alert.setHeaderText(null);
         alert.setContentText(message);
+        AppIcons.apply(alert);
         alert.getButtonTypes().setAll(ButtonType.YES, ButtonType.NO, ButtonType.CANCEL);
         return alert;
     }

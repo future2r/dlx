@@ -12,11 +12,11 @@ import name.ulbricht.dlx.service.Services;
 /// referenced from FXML via `fx:factory`.
 public final class ViewServices {
 
-    private static final Executor uiExecutor = Platform::runLater;
+    private static final Executor UI_EXECUTOR = Platform::runLater;
 
     /// {@return an executor that executes tasks on the JavaFX application thread}
     public static Executor uiExecutor() {
-        return uiExecutor;
+        return UI_EXECUTOR;
     }
 
     /// {@return the shared user preferences instance}

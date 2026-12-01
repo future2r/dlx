@@ -43,7 +43,7 @@ import name.ulbricht.dlx.util.TextPosition;
 /// remainder of that line is discarded and parsing continues from the next line.
 public final class Parser {
 
-    private static final System.Logger log = System.getLogger(Parser.class.getName());
+    private static final System.Logger LOG = System.getLogger(Parser.class.getName());
 
     /// Creates a new Parser.
     public Parser() {
@@ -70,7 +70,7 @@ public final class Parser {
     public ParsedProgram parse(final LinkedProgram linked) {
         requireNonNull(linked, "linked must not be null");
 
-        log.log(System.Logger.Level.INFO, "Starting parsing of program " + linked.masterId() + ".");
+        LOG.log(System.Logger.Level.INFO, "Starting parsing of program " + linked.masterId() + ".");
 
         this.data = new ArrayList<>();
         this.code = new ArrayList<>();
@@ -90,10 +90,10 @@ public final class Parser {
         final var errorCount = this.diagnostics.stream()
                 .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
         if (errorCount == 0) {
-            log.log(System.Logger.Level.INFO,
+            LOG.log(System.Logger.Level.INFO,
                     "Parsing of program " + linked.masterId() + " completed successfully.");
         } else {
-            log.log(System.Logger.Level.WARNING,
+            LOG.log(System.Logger.Level.WARNING,
                     "Parsing of program " + linked.masterId() + " completed with " + errorCount + " error(s).");
         }
 
@@ -124,12 +124,10 @@ public final class Parser {
         final var token = line.get(cursor);
         final var rest = line.subList(cursor + 1, line.size());
 
-        if (token instanceof final DirectiveToken dt) {
-            parseDirective(effectiveLabel, dt, rest);
-        } else if (token instanceof final InstructionToken it) {
-            parseInstruction(effectiveLabel, it, rest);
-        } else {
-            addError("Unexpected token", token, token.raw().length());
+        switch (token) {
+            case final DirectiveToken dt -> parseDirective(effectiveLabel, dt, rest);
+            case final InstructionToken it -> parseInstruction(effectiveLabel, it, rest);
+            default -> addError("Unexpected token", token, token.raw().length());
         }
     }
 
@@ -138,7 +136,7 @@ public final class Parser {
             case "data", "text" -> {
                 // Segment switches: no operands expected
                 if (!rest.isEmpty()) {
-                    addError("Unexpected tokens after ." + dt.name(), rest.get(0), 0);
+                    addError("Unexpected tokens after ." + dt.name(), rest.getFirst(), 0);
                 }
             }
             case "word", "half", "byte" -> {
@@ -173,7 +171,7 @@ public final class Parser {
     }
 
     private void parseInstruction(final String label, final InstructionToken it, final List<Token> rest) {
-        final String op = it.name();
+        final var op = it.name();
         final var instr = Instruction.fromMnemonic(op).orElse(null);
         if (instr == null) {
             addError("Unknown instruction: " + op, it, it.raw().length());
@@ -201,18 +199,23 @@ public final class Parser {
     private List<Operand> parseRdRs1Rs2(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var rd = expectRegister(cursor, ctx);
-        if (rd == null)
+        if (rd == null) {
             return null;
-        if (!expectComma(cursor, ctx))
+        }
+        if (!expectComma(cursor, ctx)) {
             return null;
+        }
         final var rs1 = expectRegister(cursor, ctx);
-        if (rs1 == null)
+        if (rs1 == null) {
             return null;
-        if (!expectComma(cursor, ctx))
+        }
+        if (!expectComma(cursor, ctx)) {
             return null;
+        }
         final var rs2 = expectRegister(cursor, ctx);
-        if (rs2 == null)
+        if (rs2 == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(rd, rs1, rs2);
     }
@@ -221,18 +224,23 @@ public final class Parser {
     private List<Operand> parseRdRs1Imm(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var rd = expectRegister(cursor, ctx);
-        if (rd == null)
+        if (rd == null) {
             return null;
-        if (!expectComma(cursor, ctx))
+        }
+        if (!expectComma(cursor, ctx)) {
             return null;
+        }
         final var rs1 = expectRegister(cursor, ctx);
-        if (rs1 == null)
+        if (rs1 == null) {
             return null;
-        if (!expectComma(cursor, ctx))
+        }
+        if (!expectComma(cursor, ctx)) {
             return null;
+        }
         final var imm = expectImmediate(cursor, ctx);
-        if (imm == null)
+        if (imm == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(rd, rs1, imm);
     }
@@ -241,13 +249,16 @@ public final class Parser {
     private List<Operand> parseRdMem(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var rd = expectRegister(cursor, ctx);
-        if (rd == null)
+        if (rd == null) {
             return null;
-        if (!expectComma(cursor, ctx))
+        }
+        if (!expectComma(cursor, ctx)) {
             return null;
+        }
         final var mem = expectMemory(cursor, ctx);
-        if (mem == null)
+        if (mem == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(rd, mem);
     }
@@ -256,13 +267,16 @@ public final class Parser {
     private List<Operand> parseRsrcMem(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var mem = expectMemory(cursor, ctx);
-        if (mem == null)
+        if (mem == null) {
             return null;
-        if (!expectComma(cursor, ctx))
+        }
+        if (!expectComma(cursor, ctx)) {
             return null;
+        }
         final var rsrc = expectRegister(cursor, ctx);
-        if (rsrc == null)
+        if (rsrc == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(mem, rsrc);
     }
@@ -271,13 +285,16 @@ public final class Parser {
     private List<Operand> parseRdImm(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var rd = expectRegister(cursor, ctx);
-        if (rd == null)
+        if (rd == null) {
             return null;
-        if (!expectComma(cursor, ctx))
+        }
+        if (!expectComma(cursor, ctx)) {
             return null;
+        }
         final var imm = expectImmediate(cursor, ctx);
-        if (imm == null)
+        if (imm == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(rd, imm);
     }
@@ -286,13 +303,16 @@ public final class Parser {
     private List<Operand> parseRsLabel(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var rs = expectRegister(cursor, ctx);
-        if (rs == null)
+        if (rs == null) {
             return null;
-        if (!expectComma(cursor, ctx))
+        }
+        if (!expectComma(cursor, ctx)) {
             return null;
+        }
         final var lbl = expectLabelRef(cursor, ctx);
-        if (lbl == null)
+        if (lbl == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(rs, lbl);
     }
@@ -301,8 +321,9 @@ public final class Parser {
     private List<Operand> parseLabel(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var lbl = expectLabelRef(cursor, ctx);
-        if (lbl == null)
+        if (lbl == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(lbl);
     }
@@ -311,8 +332,9 @@ public final class Parser {
     private List<Operand> parseRs(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var rs = expectRegister(cursor, ctx);
-        if (rs == null)
+        if (rs == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(rs);
     }
@@ -321,8 +343,9 @@ public final class Parser {
     private List<Operand> parseImm(final List<Token> tokens, final Token ctx) {
         final var cursor = new Cursor(tokens);
         final var imm = expectImmediate(cursor, ctx);
-        if (imm == null)
+        if (imm == null) {
             return null;
+        }
         expectEnd(cursor);
         return List.of(imm);
     }
@@ -380,16 +403,20 @@ public final class Parser {
         }
         final var offsetToken = cursor.peek();
 
-        if (offsetToken instanceof final IntLiteralToken ilt) {
-            cursor.advance();
-            return parseMemoryWithBase(cursor, ilt.value(), null, ctx);
-        } else if (offsetToken instanceof final LabelReferenceToken lrt) {
-            cursor.advance();
-            return parseMemoryWithBase(cursor, 0, lrt.name(), ctx);
-        } else {
-            addError("Expected memory offset (integer or label), got: " + offsetToken.raw(),
-                    offsetToken, offsetToken.raw().length());
-            return null;
+        switch (offsetToken) {
+            case final IntLiteralToken ilt -> {
+                cursor.advance();
+                return parseMemoryWithBase(cursor, ilt.value(), null, ctx);
+            }
+            case final LabelReferenceToken lrt -> {
+                cursor.advance();
+                return parseMemoryWithBase(cursor, 0, lrt.name(), ctx);
+            }
+            default -> {
+                addError("Expected memory offset (integer or label), got: " + offsetToken.raw(),
+                        offsetToken, offsetToken.raw().length());
+                return null;
+            }
         }
     }
 
@@ -406,11 +433,11 @@ public final class Parser {
         cursor.advance(); // consume '('
 
         final var baseToken = cursor.hasNext() ? cursor.peek() : null;
-        if (!(baseToken instanceof RegisterToken)) {
+        if (!(baseToken instanceof final RegisterToken registerToken)) {
             addError("Expected base register inside '(...)'", ctx, 0);
             return null;
         }
-        final var baseReg = ((RegisterToken) baseToken).number();
+        final var baseReg = registerToken.number();
         cursor.advance(); // consume register
 
         if (!cursor.hasNext() || !(cursor.peek() instanceof RightParenToken)) {
@@ -450,12 +477,13 @@ public final class Parser {
             addError("Expected integer value", ctx, 0);
             return null;
         }
-        final List<Object> values = new ArrayList<>();
+        final var values = new ArrayList<Object>();
         final var cursor = new Cursor(tokens);
 
         final var first = expectIntLiteral(cursor, ctx);
-        if (first == null)
+        if (first == null) {
             return null;
+        }
         values.add(first);
 
         while (cursor.hasNext()) {
@@ -466,8 +494,9 @@ public final class Parser {
             }
             cursor.advance(); // consume comma
             final var next = expectIntLiteral(cursor, ctx);
-            if (next == null)
+            if (next == null) {
                 return null;
+            }
             values.add(next);
         }
         return List.copyOf(values);
@@ -480,8 +509,9 @@ public final class Parser {
         }
         final var cursor = new Cursor(tokens);
         final var value = expectIntLiteral(cursor, ctx);
-        if (value == null)
+        if (value == null) {
             return null;
+        }
         expectEnd(cursor);
         return value;
     }

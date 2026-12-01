@@ -29,7 +29,7 @@ public final class OutlineTreeTableRowFactory
     }
 
     /// Sets the action handler for tree table rows.
-    /// 
+    ///
     /// @param handler the action handler to set
     public void setOnAction(final EventHandler<ActionEvent> handler) {
         this.onAction.set(handler);

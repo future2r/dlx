@@ -26,8 +26,9 @@ final class MemoryTest {
 
     @Test
     void memoryIsZeroInitialised() {
-        for (var addr = 0; addr < this.mem.size(); addr++)
+        for (var addr = 0; addr < this.mem.size(); addr++) {
             assertEquals(0, this.mem.loadByteU(addr));
+        }
     }
 
     @Nested
@@ -131,9 +132,9 @@ final class MemoryTest {
         @Test
         void loadProgramWritesWordsSequentially() {
             final byte[] program = {
-                    0x11, 0x11, 0x11, 0x11,
-                    0x22, 0x22, 0x22, 0x22,
-                    0x33, 0x33, 0x33, 0x33
+                0x11, 0x11, 0x11, 0x11,
+                0x22, 0x22, 0x22, 0x22,
+                0x33, 0x33, 0x33, 0x33
             };
             MemoryTest.this.mem.storeProgram(program);
             assertEquals(0x11111111, MemoryTest.this.mem.loadWord(0));

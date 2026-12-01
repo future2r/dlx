@@ -95,7 +95,7 @@ public final class UserPreferences {
     }
 
     /// Removes a preference change listener.
-    /// 
+    ///
     /// @param <T>      the type of the preference value
     /// @param name     the name of the preference, must not be `null`
     /// @param listener the listener to remove, must not be `null`
@@ -105,19 +105,22 @@ public final class UserPreferences {
 
         Optional.ofNullable(this.listeners.get(name)).ifPresent(list -> {
             list.remove(listener);
-            if (list.isEmpty())
+            if (list.isEmpty()) {
                 this.listeners.remove(name);
+            }
         });
     }
 
     private <T> void notifyPreferenceChangeListeners(final String name, final T newValue) {
         final List<Consumer<?>> currentListeners;
         synchronized (this.listeners) {
-            if (this.listeners.isEmpty())
+            if (this.listeners.isEmpty()) {
                 return;
+            }
             currentListeners = this.listeners.get(name);
-            if (currentListeners == null || currentListeners.isEmpty())
+            if (currentListeners == null || currentListeners.isEmpty()) {
                 return;
+            }
         }
 
         currentListeners.forEach(listener -> {
@@ -209,8 +212,9 @@ public final class UserPreferences {
         requireNonNull(file);
         this.recentFiles.remove(file);
         this.recentFiles.addFirst(file);
-        while (this.recentFiles.size() > MAX_RECENT_FILES)
+        while (this.recentFiles.size() > MAX_RECENT_FILES) {
             this.recentFiles.removeLast();
+        }
         persistRecentFiles();
         notifyPreferenceChangeListeners(RECENT_FILES_PROPERTY, getRecentFiles());
     }
@@ -245,8 +249,9 @@ public final class UserPreferences {
         final var node = this.preferences.node(STAGES_NODE).node(stageId);
         final var maximized = node.getBoolean(STAGE_MAXIMIZED_KEY, false);
 
-        if (maximized)
+        if (maximized) {
             return Optional.of(StageState.ofMaximized());
+        }
 
         final var x = node.getInt(STAGE_X_KEY, StageState.UNDEFINED);
         final var y = node.getInt(STAGE_Y_KEY, StageState.UNDEFINED);
@@ -297,7 +302,7 @@ public final class UserPreferences {
             if (value != null) {
                 try {
                     files.add(Path.of(value));
-                } catch (final InvalidPathException _) {
+                } catch (InvalidPathException _) {
                     // skip invalid entries
                 }
             }
@@ -309,10 +314,12 @@ public final class UserPreferences {
         final var node = this.preferences.node(RECENT_FILES_NODE);
         final var size = this.recentFiles.size();
         node.putInt(RECENT_FILES_COUNT_KEY, size);
-        for (var i = 0; i < size; i++)
+        for (var i = 0; i < size; i++) {
             node.put(String.valueOf(i), this.recentFiles.get(i).toString());
-        for (var i = size; i < MAX_RECENT_FILES; i++)
+        }
+        for (var i = size; i < MAX_RECENT_FILES; i++) {
             node.remove(String.valueOf(i));
+        }
     }
 
     private Path getDirectory(final String key) {
@@ -320,9 +327,10 @@ public final class UserPreferences {
         if (value != null) {
             try {
                 final var path = Path.of(value);
-                if ((Files.isDirectory(path)))
+                if ((Files.isDirectory(path))) {
                     return path;
-            } catch (final InvalidPathException _) {
+                }
+            } catch (InvalidPathException _) {
                 // Ignore invalid path
             }
         }
@@ -330,10 +338,11 @@ public final class UserPreferences {
     }
 
     private void putPath(final String key, final Path path) {
-        if (path != null)
+        if (path != null) {
             this.preferences.put(key, path.toString());
-        else
+        } else {
             this.preferences.remove(key);
+        }
     }
 
     private <E extends Enum<E>> E getEnumValue(final String key,
@@ -347,7 +356,7 @@ public final class UserPreferences {
                 .map(value -> {
                     try {
                         return Enum.valueOf(enumClass, value);
-                    } catch (final IllegalArgumentException _) {
+                    } catch (IllegalArgumentException _) {
                         return null;
                     }
                 }) //

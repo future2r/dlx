@@ -16,7 +16,7 @@ import static java.util.Objects.requireNonNull;
 public interface CycleListener {
 
     /// The state of the cycle
-    enum CycleState{
+    enum CycleState {
 
         /// The cycle is starting, before any pipeline stage executes.
         START,
@@ -46,5 +46,5 @@ public interface CycleListener {
     /// Called when a cycle is processed.
     ///
     /// @param cycle the snapshot of the completed cycle
-    void onCycle( Cycle cycle);
+    void onCycle(Cycle cycle);
 }

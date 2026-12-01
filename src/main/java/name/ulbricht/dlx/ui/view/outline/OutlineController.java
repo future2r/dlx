@@ -37,7 +37,7 @@ public final class OutlineController {
     private final ObjectProperty<EventHandler<TextPositionEvent>> onTextPosition = new SimpleObjectProperty<>();
 
     /// Creates a new outline controller instance.
-    /// 
+    ///
     /// @param activeEditorView the observable value providing the currently active
     ///                         editor view
     OutlineController(final ObservableValue<EditorView> activeEditorView) {
@@ -85,8 +85,9 @@ public final class OutlineController {
         this.viewModel.setParsedProgram(null);
 
         // Bind to the new editor
-        if (newEditorView != null)
+        if (newEditorView != null) {
             this.viewModel.parsedProgramProperty().bind(newEditorView.getViewModel().parsedProgramProperty());
+        }
     }
 
     private void parsedProgramChanged(final ParsedProgram newParsedProgram) {
@@ -131,8 +132,9 @@ public final class OutlineController {
             final var position = item.getTextPosition();
             final var handler = getOnTextPosition();
 
-            if (position != null && handler != null)
+            if (position != null && handler != null) {
                 handler.handle(new TextPositionEvent(item.getTextPosition()));
+            }
         }
     }
 }

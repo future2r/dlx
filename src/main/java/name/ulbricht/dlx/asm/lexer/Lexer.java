@@ -14,7 +14,7 @@ import name.ulbricht.dlx.util.TextPosition;
 /// The lexer for the DLX assembler.
 public final class Lexer {
 
-    private static final System.Logger log = System.getLogger(Lexer.class.getName());
+    private static final System.Logger LOG = System.getLogger(Lexer.class.getName());
 
     /// Sentinel used to stamp diagnostics emitted by [#tokenizeLine] callers
     /// that have no source identity (e.g. the syntax highlighter, which
@@ -69,14 +69,14 @@ public final class Lexer {
         requireNonNull(id);
         requireNonNull(lines);
 
-        log.log(System.Logger.Level.INFO, "Starting lexing of program " + id + ".");
+        LOG.log(System.Logger.Level.INFO, "Starting lexing of program " + id + ".");
 
         this.sourceId = id;
 
         final var allTokens = new ArrayList<Token>();
         final var allDiagnostics = new ArrayList<Diagnostic>();
         final var lineArray = lines.split("\\R", -1);
-        for (int i = 0; i < lineArray.length; i++) {
+        for (var i = 0; i < lineArray.length; i++) {
             allTokens.addAll(tokenizeLine(lineArray[i], i));
             allDiagnostics.addAll(this.diagnostics); // collect before next call clears them
         }
@@ -84,9 +84,9 @@ public final class Lexer {
         final var errorCount = allDiagnostics.stream()
                 .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
         if (errorCount == 0) {
-            log.log(System.Logger.Level.INFO, "Lexing of program " + id + " completed successfully.");
+            LOG.log(System.Logger.Level.INFO, "Lexing of program " + id + " completed successfully.");
         } else {
-            log.log(System.Logger.Level.WARNING,
+            LOG.log(System.Logger.Level.WARNING,
                     "Lexing of program " + id + " completed with " + errorCount + " error(s).");
         }
 
@@ -103,11 +103,12 @@ public final class Lexer {
     }
 
     private void scanToken() {
-        final int start = this.pos;
-        final char c = this.src.charAt(this.pos);
+        final var start = this.pos;
+        final var c = this.src.charAt(this.pos);
 
-        if (scanStructuralToken(start, c) || scanLiteralToken(start, c))
+        if (scanStructuralToken(start, c) || scanLiteralToken(start, c)) {
             return;
+        }
 
         // Unrecognised character
         addError("Unexpected character '" + c + "'", start, 1);
@@ -167,10 +168,12 @@ public final class Lexer {
     }
 
     private void scanWhitespace(final int start) {
-        while (this.pos < this.src.length() && isWhitespace(this.src.charAt(this.pos)))
+        while (this.pos < this.src.length() && isWhitespace(this.src.charAt(this.pos))) {
             this.pos++;
-        if (this.mode == LexerMode.HIGHLIGHTING)
+        }
+        if (this.mode == LexerMode.HIGHLIGHTING) {
             emit(new WhitespaceToken(new TextPosition(this.line, start), this.src.substring(start, this.pos)));
+        }
         // ASSEMBLER mode: silently skip
     }
 
@@ -178,30 +181,32 @@ public final class Lexer {
         // Consume from ';' to end of line
         this.pos = this.src.length();
         final var raw = this.src.substring(start);
-        if (this.mode == LexerMode.HIGHLIGHTING)
+        if (this.mode == LexerMode.HIGHLIGHTING) {
             emit(new CommentToken(new TextPosition(this.line, start), raw));
+        }
         // ASSEMBLER mode: silently skip
     }
 
     private void scanComma() {
-        final int start = this.pos++;
+        final var start = this.pos++;
         emit(new CommaToken(new TextPosition(this.line, start)));
     }
 
     private void scanLParen() {
-        final int start = this.pos++;
+        final var start = this.pos++;
         emit(new LeftParenToken(new TextPosition(this.line, start)));
     }
 
     private void scanRParen() {
-        final int start = this.pos++;
+        final var start = this.pos++;
         emit(new RightParenToken(new TextPosition(this.line, start)));
     }
 
     private void scanDirective(final int start) {
         this.pos++; // consume '.'
-        while (this.pos < this.src.length() && isIdentChar(this.src.charAt(this.pos)))
+        while (this.pos < this.src.length() && isIdentChar(this.src.charAt(this.pos))) {
             this.pos++;
+        }
         final var raw = this.src.substring(start, this.pos);
         final var name = raw.substring(1).toLowerCase(); // strip dot, normalise
 
@@ -215,20 +220,23 @@ public final class Lexer {
 
     private void scanNumber(final int start) {
         // Consume optional sign
-        if (this.pos < this.src.length() && isSign(this.src.charAt(this.pos)))
+        if (this.pos < this.src.length() && isSign(this.src.charAt(this.pos))) {
             this.pos++;
+        }
 
-        boolean hex = false;
+        var hex = false;
         if (this.pos + 1 < this.src.length()
                 && this.src.charAt(this.pos) == '0'
                 && Character.toLowerCase(this.src.charAt(this.pos + 1)) == 'x') {
             hex = true;
             this.pos += 2;
-            while (this.pos < this.src.length() && isHexDigit(this.src.charAt(this.pos)))
+            while (this.pos < this.src.length() && isHexDigit(this.src.charAt(this.pos))) {
                 this.pos++;
+            }
         } else {
-            while (this.pos < this.src.length() && Character.isDigit(this.src.charAt(this.pos)))
+            while (this.pos < this.src.length() && Character.isDigit(this.src.charAt(this.pos))) {
                 this.pos++;
+            }
         }
 
         final var raw = this.src.substring(start, this.pos);
@@ -238,7 +246,7 @@ public final class Lexer {
                     ? Integer.parseInt(raw.substring(2), 16) // strip 0x
                     : Integer.parseInt(raw);
             emit(new IntLiteralToken(new TextPosition(this.line, start), raw, value));
-        } catch (final NumberFormatException _) {
+        } catch (NumberFormatException _) {
             addError("Invalid number '" + raw + "'", start, raw.length());
             emit(new UnknownToken(new TextPosition(this.line, start), raw));
         }
@@ -247,18 +255,19 @@ public final class Lexer {
     private void scanString(final int start) {
         this.pos++; // consume opening '"'
         final var value = new StringBuilder();
-        boolean closed = false;
+        var closed = false;
 
         while (this.pos < this.src.length()) {
-            final char c = this.src.charAt(this.pos++);
+            final var c = this.src.charAt(this.pos++);
             if (c == '"') {
                 closed = true;
                 break;
             }
             if (c == '\\') {
-                if (this.pos >= this.src.length())
+                if (this.pos >= this.src.length()) {
                     break;
-                final char esc = this.src.charAt(this.pos++);
+                }
+                final var esc = this.src.charAt(this.pos++);
                 value.append(switch (esc) {
                     case 'n' -> '\n';
                     case 't' -> '\t';
@@ -277,15 +286,17 @@ public final class Lexer {
         }
 
         final var raw = this.src.substring(start, this.pos);
-        if (!closed)
+        if (!closed) {
             addError("Unterminated string literal", start, raw.length());
+        }
 
         emit(new StringLiteralToken(new TextPosition(this.line, start), raw, value.toString()));
     }
 
     private void scanWord(final int start) {
-        while (this.pos < this.src.length() && isIdentChar(this.src.charAt(this.pos)))
+        while (this.pos < this.src.length() && isIdentChar(this.src.charAt(this.pos))) {
             this.pos++;
+        }
 
         final var raw = this.src.substring(start, this.pos);
         final var lower = raw.toLowerCase();
@@ -307,7 +318,7 @@ public final class Lexer {
                     emit(new RegisterToken(new TextPosition(this.line, start), raw, num));
                     return;
                 }
-            } catch (final NumberFormatException _) {
+            } catch (NumberFormatException _) {
                 // Shouldn't happen since we checked isAllDigits, but just in case
             }
         }
@@ -356,11 +367,14 @@ public final class Lexer {
     }
 
     private static boolean isAllDigits(final String s, final int from) {
-        if (from >= s.length())
+        if (from >= s.length()) {
             return false;
-        for (int i = from; i < s.length(); i++)
-            if (!Character.isDigit(s.charAt(i)))
+        }
+        for (var i = from; i < s.length(); i++) {
+            if (!Character.isDigit(s.charAt(i))) {
                 return false;
+            }
+        }
         return true;
     }
 

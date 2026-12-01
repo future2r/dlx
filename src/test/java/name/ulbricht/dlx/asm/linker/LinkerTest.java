@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -247,7 +246,7 @@ final class LinkerTest {
             final var canonical = utils.toRealPath();
 
             final var liveContent = ".text\nnop\n";
-            final Map<Path, String> buffers = new HashMap<>();
+            final var buffers = new HashMap<Path, String>();
             buffers.put(canonical, liveContent);
 
             final var masterPath = dir.resolve("main.s");

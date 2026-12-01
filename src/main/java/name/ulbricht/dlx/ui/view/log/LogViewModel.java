@@ -29,7 +29,7 @@ public final class LogViewModel {
     private final Logging.LogListener storeListener = this::storeChanged;
 
     /// Creates a new log view model instance.
-    /// 
+    ///
     /// @param uiExecutor the executor to use for UI updates, must not be `null`
     /// @param logStore   the log store to observe for log entries
     public LogViewModel(
@@ -91,8 +91,9 @@ public final class LogViewModel {
                 this.modifiableEntries.removeIf(entry -> removedRecords.contains(entry.getLogRecord()));
             }
 
-            if (!change.added().isEmpty())
+            if (!change.added().isEmpty()) {
                 this.modifiableEntries.addAll(change.added().stream().map(LogEntry::new).toList());
+            }
         });
     }
 }

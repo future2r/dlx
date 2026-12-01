@@ -42,8 +42,9 @@ final class WriteBackStage {
         requireNonNull(memWb, "memWb must not be null");
         requireNonNull(regs, "regs must not be null");
         // Skip silently if this instruction does not write a register.
-        if (!memWb.ctrl().regWrite())
+        if (!memWb.ctrl().regWrite()) {
             return;
+        }
 
         // Choose between the memory-load value and the ALU result.
         final var value = memWb.ctrl().memToReg() ? memWb.memData() : memWb.aluResult();

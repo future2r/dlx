@@ -1,6 +1,6 @@
 ; Hello World!
 
-        .data       
+        .data
 msg:    .asciiz "Hello World!\n"
 
         .text

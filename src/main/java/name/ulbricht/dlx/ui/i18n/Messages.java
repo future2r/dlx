@@ -17,7 +17,7 @@ public final class Messages {
     public static final ResourceBundle BUNDLE = ResourceBundle.getBundle("name.ulbricht.dlx.ui.i18n.messages");
 
     /// Retrieves a localized string from the resource bundle.
-    /// 
+    ///
     /// @param key The key of the string to retrieve.
     /// @return The localized string corresponding to the given key.
     /// @throws MissingResourceException If the key is not found in the
@@ -30,7 +30,7 @@ public final class Messages {
 
     /// Retrieves a localized string from the resource bundle, returning an empty
     /// optional if the key is not found.
-    /// 
+    ///
     /// @param key The key of the string to retrieve.
     /// @return An optional containing the localized string corresponding to the
     ///         given key, or an empty optional if the key is not found.
@@ -39,7 +39,7 @@ public final class Messages {
 
         try {
             return Optional.of(getString(key));
-        } catch (final MissingResourceException _) {
+        } catch (MissingResourceException _) {
             return Optional.empty();
         }
     }

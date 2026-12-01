@@ -38,19 +38,19 @@ final class EditorSyntaxDecorator implements SyntaxDecorator {
         for (final var token : tokens) {
 
             final var style = switch (token) {
-                case final InstructionToken _ -> "code-instruction";
-                case final RegisterToken _ -> "code-register";
-                case final IntLiteralToken _ -> "code-int";
-                case final StringLiteralToken _ -> "code-string";
-                case final DirectiveToken _ -> "code-directive";
-                case final LabelDefinitionToken _ -> "code-label-definition";
-                case final LabelReferenceToken _ -> "code-label-reference";
-                case final CommentToken _ -> "code-comment";
-                case final CommaToken _ -> "code-comma";
-                case final LeftParenToken _ -> "code-paren";
-                case final RightParenToken _ -> "code-paren";
-                case final UnknownToken _ -> "code-unknown";
-                case final EOLToken _ -> null; // do not add EOL tokens
+                case InstructionToken _ -> "code-instruction";
+                case RegisterToken _ -> "code-register";
+                case IntLiteralToken _ -> "code-int";
+                case StringLiteralToken _ -> "code-string";
+                case DirectiveToken _ -> "code-directive";
+                case LabelDefinitionToken _ -> "code-label-definition";
+                case LabelReferenceToken _ -> "code-label-reference";
+                case CommentToken _ -> "code-comment";
+                case CommaToken _ -> "code-comma";
+                case LeftParenToken _ -> "code-paren";
+                case RightParenToken _ -> "code-paren";
+                case UnknownToken _ -> "code-unknown";
+                case EOLToken _ -> null; // do not add EOL tokens
                 default -> "code-default";
             };
 

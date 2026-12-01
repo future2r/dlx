@@ -92,7 +92,7 @@ final class LogViewModelTest {
             try {
                 final var entries = freshVm.getEntries();
                 assertEquals(1, entries.size());
-                assertSame(record, entries.get(0).getLogRecord());
+                assertSame(record, entries.getFirst().getLogRecord());
             } finally {
                 freshVm.dispose();
             }
@@ -110,9 +110,9 @@ final class LogViewModelTest {
 
             final var entries = LogViewModelTest.this.viewModel.getEntries();
             assertEquals(1, entries.size());
-            assertSame(record, entries.get(0).getLogRecord());
-            assertEquals("hello", entries.get(0).getMessage());
-            assertEquals(Level.INFO, entries.get(0).getLevel());
+            assertSame(record, entries.getFirst().getLogRecord());
+            assertEquals("hello", entries.getFirst().getMessage());
+            assertEquals(Level.INFO, entries.getFirst().getLevel());
         }
 
         @Test
@@ -124,7 +124,7 @@ final class LogViewModelTest {
 
             final var entries = LogViewModelTest.this.viewModel.getEntries();
             assertEquals(3, entries.size());
-            assertEquals("one", entries.get(0).getMessage());
+            assertEquals("one", entries.getFirst().getMessage());
             assertEquals("two", entries.get(1).getMessage());
             assertEquals("three", entries.get(2).getMessage());
         }
@@ -139,7 +139,7 @@ final class LogViewModelTest {
 
             final var entries = LogViewModelTest.this.viewModel.getEntries();
             assertEquals(1, entries.size());
-            assertEquals("warn", entries.get(0).getMessage());
+            assertEquals("warn", entries.getFirst().getMessage());
         }
     }
 
@@ -213,7 +213,7 @@ final class LogViewModelTest {
 
             final var entries = LogViewModelTest.this.viewModel.getEntries();
             assertEquals(1, entries.size());
-            assertEquals("before", entries.get(0).getMessage());
+            assertEquals("before", entries.getFirst().getMessage());
         }
 
         @Test

@@ -52,6 +52,10 @@ public final class InMemoryPreferences extends AbstractPreferences {
     protected void removeNodeSpi() {
         this.store.clear();
         this.children.clear();
+        // detach from the parent, so that a later node(name) creates a fresh node
+        if (parent() instanceof final InMemoryPreferences parentNode) {
+            parentNode.children.remove(name());
+        }
     }
 
     @Override

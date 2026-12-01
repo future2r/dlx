@@ -25,7 +25,7 @@ public final class MemoryController {
     private TableView<MemoryRow> memoryTable;
 
     /// Creates a new memory controller instance.
-    /// 
+    ///
     /// @param activeProcessor the observable value providing the currently
     ///                        active processor
     public MemoryController(final ObservableValue<CPU> activeProcessor) {

@@ -18,8 +18,9 @@ final class RegistersTest {
 
     @Test
     void allRegistersZeroOnCreation() {
-        for (var i = 0; i < 32; i++)
+        for (var i = 0; i < 32; i++) {
             assertEquals(0, this.regs.read(i));
+        }
     }
 
     @Test
@@ -30,10 +31,12 @@ final class RegistersTest {
 
     @Test
     void writeAndReadAllNonZeroRegisters() {
-        for (var i = 1; i < 32; i++)
+        for (var i = 1; i < 32; i++) {
             this.regs.write(i, i * 7);
-        for (var i = 1; i < 32; i++)
+        }
+        for (var i = 1; i < 32; i++) {
             assertEquals(i * 7, this.regs.read(i));
+        }
     }
 
     @Test

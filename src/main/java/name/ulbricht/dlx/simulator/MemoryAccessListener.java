@@ -7,7 +7,7 @@ import static java.util.Objects.requireNonNull;
 public interface MemoryAccessListener {
 
     /// Event describing an access to memory.
-    /// 
+    ///
     /// @param type    the type of access (read or write)
     /// @param address the starting address of the access
     /// @param value   the array of accessed bytes
@@ -21,7 +21,7 @@ public interface MemoryAccessListener {
     }
 
     /// Called when an access to memory occurs.
-    /// 
+    ///
     /// @param access the event describing the access to memory
     void memoryAccessed(MemoryAccess access);
 }

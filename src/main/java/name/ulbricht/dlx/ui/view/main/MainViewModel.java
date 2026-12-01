@@ -144,8 +144,9 @@ public final class MainViewModel implements CycleListener {
     @Override
     public void onCycle(final CycleListener.Cycle cycle) {
         // Events may originate from the CPU's virtual thread.
-        if (cycle.state() == CycleListener.CycleState.END)
+        if (cycle.state() == CycleListener.CycleState.END) {
             this.uiExecutor.execute(() -> handleCycleEnd(cycle));
+        }
     }
 
     private void handleCycleEnd(final CycleListener.Cycle cycle) {

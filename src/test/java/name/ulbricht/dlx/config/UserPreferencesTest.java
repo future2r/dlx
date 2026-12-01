@@ -136,8 +136,9 @@ final class UserPreferencesTest {
         @Test
         @DisplayName("addRecentFile limits list to five entries")
         void limitsToFive() {
-            for (var i = 0; i < 7; i++)
+            for (var i = 0; i < 7; i++) {
                 UserPreferencesTest.this.prefs.addRecentFile(Path.of("/tmp/file" + i + ".s"));
+            }
 
             assertEquals(5, UserPreferencesTest.this.prefs.getRecentFiles().size());
             assertEquals(Path.of("/tmp/file6.s"), UserPreferencesTest.this.prefs.getRecentFiles().getFirst());

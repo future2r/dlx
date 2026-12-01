@@ -29,7 +29,7 @@ public final class InstructionFormatter {
         final Instruction instr;
         try {
             instr = InstructionDecoder.decode(word);
-        } catch (final IllegalArgumentException _) {
+        } catch (IllegalArgumentException _) {
             return "0x%08X".formatted(Integer.valueOf(word));
         }
 

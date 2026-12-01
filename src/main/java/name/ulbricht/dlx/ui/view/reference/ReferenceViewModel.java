@@ -159,7 +159,7 @@ public final class ReferenceViewModel {
         }
         final var description = Messages.getOptionalString("reference.instruction."
                 + instruction.mnemonic() + ".description");
-        return description.isPresent() && description.get().toLowerCase().contains(filter);
+        return description.filter(text -> text.toLowerCase().contains(filter)).isPresent();
     }
 
     private static boolean matchesFilter(final Directive directive, final String filter) {
@@ -171,7 +171,7 @@ public final class ReferenceViewModel {
         }
         final var description = Messages.getOptionalString("reference.directive."
                 + directive.directiveName() + ".description");
-        return description.isPresent() && description.get().toLowerCase().contains(filter);
+        return description.filter(text -> text.toLowerCase().contains(filter)).isPresent();
     }
 
     private static boolean matchesFilter(final RegisterConvention register, final String filter) {
@@ -183,7 +183,7 @@ public final class ReferenceViewModel {
         }
         final var purpose = Messages.getOptionalString("reference.register."
                 + register.name().toLowerCase() + ".purpose");
-        return purpose.isPresent() && purpose.get().toLowerCase().contains(filter);
+        return purpose.filter(text -> text.toLowerCase().contains(filter)).isPresent();
     }
 
     private static String formatDetail(final TreeItem<ReferenceItem> item) {
@@ -194,7 +194,7 @@ public final class ReferenceViewModel {
             case final ReferenceItem.InstructionEntry entry -> formatInstructionDetail(entry);
             case final ReferenceItem.DirectiveEntry entry -> formatDirectiveDetail(entry);
             case final ReferenceItem.RegisterEntry entry -> formatRegisterDetail(entry);
-            case final ReferenceItem.TopCategory _,final ReferenceItem.InstructionGroup _,final ReferenceItem.DirectiveGroup _ ->
+            case ReferenceItem.TopCategory _, ReferenceItem.InstructionGroup _, ReferenceItem.DirectiveGroup _ ->
                 "";
         };
     }
