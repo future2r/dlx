@@ -4,6 +4,8 @@ Simulator for the DLX RISC processor with Java 27 and JavaFX 27: an assembler fo
 and a CPU with a classic 5-stage pipeline, shown in a desktop application with editor, registers,
 memory and pipeline views.
 
+![DLX Simulator: an example program in the editor after twelve cycles, with its outline, the five pipeline stages and the console output](docs/screenshot.png)
+
 ## What you'll find in this project
 
 This project is also intended as a programming tutorial. Here is what it demonstrates from a
@@ -56,6 +58,10 @@ Maven itself is provided by the Maven Wrapper.
 | `./mvnw -Ppackage package` | Runtime image (`target/image`), application folder (`target/dist/DLX-Simulator`) and its ZIP |
 
 On Windows use `mvnw.cmd` instead of `./mvnw`.
+
+The picture at the top of this file is rendered without a window (it opens `assets/examples/uppercase.s`,
+compiles and loads it and steps through twelve cycles):
+`./mvnw test -Dtest=ReadmeScreenshotTest -Dscreenshot=docs/screenshot.png`.
 
 ## Using
 
