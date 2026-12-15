@@ -1,4 +1,5 @@
 # Monthly update pull requests for the Maven properties in pom.xml and the GitHub Actions.
+# Dependabot reads this file only on the default branch.
 version: 2
 updates:
   - package-ecosystem: maven
