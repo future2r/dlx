@@ -2,7 +2,6 @@ package name.ulbricht.dlx.ui.workspace;
 
 import static java.util.Objects.requireNonNull;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -10,15 +9,16 @@ import java.util.Optional;
 
 import javafx.util.Subscription;
 import name.ulbricht.dlx.asm.linker.BufferProvider;
+import name.ulbricht.dlx.io.SourceFile;
 import name.ulbricht.dlx.ui.view.editor.EditorViewModel;
 
 /// Workspace-wide registry of open editor view models, exposed as a
 /// [BufferProvider] so the linker can prefer live editor content over the
 /// on-disk version when resolving an `.include` directive.
 ///
-/// When any tracked editor's source changes, every other editor is asked to
-/// [EditorViewModel#refresh] so masters whose included files are open and
-/// edited stay in sync without an explicit save.
+/// When the source or the file of a tracked editor changes, every other editor that includes
+/// its file is asked to [EditorViewModel#refresh] so masters whose included
+/// files are open and edited stay in sync without an explicit save.
 public final class OpenBuffers implements BufferProvider {
 
     // LinkedHashMap so iteration order matches attach order — primarily a
@@ -40,12 +40,18 @@ public final class OpenBuffers implements BufferProvider {
         }
         // Runnable subscribe form fires only on invalidation, not initially —
         // adding an editor must not synchronously trigger refresh on the rest.
-        this.editors.put(editor, editor.sourceProperty().subscribe(() -> broadcast(editor)));
+        final var sourceSubscription = editor.sourceProperty().subscribe(() -> broadcast(editor, editor.getFile()));
+        // Saved under another name: the buffer now belongs to the new file, no longer to the old one
+        final var fileSubscription = editor.fileProperty().subscribe((oldFile, newFile) -> {
+            broadcast(editor, oldFile);
+            broadcast(editor, newFile);
+        });
+        this.editors.put(editor, sourceSubscription.and(fileSubscription));
     }
 
-    /// Unregisters an editor. After removal, every remaining editor is asked to
-    /// refresh — masters that depended on this editor's live buffer must now
-    /// fall back to the on-disk content (or to a different open buffer for the
+    /// Unregisters an editor. After removal, every remaining editor that includes
+    /// its file is asked to refresh — masters that depended on this editor's live
+    /// buffer must now fall back to the on-disk content (or to a different open buffer for the
     /// same file, if there is one).
     ///
     /// @param editor the editor to remove
@@ -56,7 +62,7 @@ public final class OpenBuffers implements BufferProvider {
             return;
         }
         sub.unsubscribe();
-        broadcast(editor);
+        broadcast(editor, editor.getFile());
     }
 
     @Override
@@ -67,24 +73,19 @@ public final class OpenBuffers implements BufferProvider {
             if (file == null) {
                 continue;
             }
-            final Path editorCanonical;
-            try {
-                editorCanonical = file.toRealPath();
-            } catch (IOException _) {
-                continue;
-            }
-            if (editorCanonical.equals(canonical)) {
+            if (SourceFile.canonicalPath(file).equals(canonical)) {
                 return Optional.ofNullable(editor.getSource());
             }
         }
         return Optional.empty();
     }
 
-    /// Notifies every editor other than the originator that buffer state has
-    /// changed, so any of them that include the originator can re-link.
-    private void broadcast(final EditorViewModel originator) {
+    /// Re-links every other editor that depends on a file of the originator. The
+    /// remaining ones keep their state, such as the problems of the last
+    /// compilation.
+    private void broadcast(final EditorViewModel originator, final Path file) {
         for (final var editor : this.editors.keySet()) {
-            if (editor != originator) {
+            if (editor != originator && editor.dependsOn(file)) {
                 editor.refresh();
             }
         }

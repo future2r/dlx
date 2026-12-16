@@ -47,7 +47,7 @@ final class ControlUnit {
     /// @param func the R-format function code
     /// @return the corresponding control signals
     private static ControlSignals decodeR(final FunctionCode func) {
-        // NOP (SLL R0,R0,0) must not trigger a register write.
+        // NOP must not trigger a register write.
         if (func == FunctionCode.NOP) {
             return ControlSignals.NOP;
         }
@@ -84,7 +84,6 @@ final class ControlUnit {
     ///
     /// @param opcode an I-format opcode (not SPECIAL, J, or JAL)
     /// @return the corresponding control signals
-    @SuppressWarnings("checkstyle:CyclomaticComplexity")
     private static ControlSignals decodeI(final OperationCode opcode) {
         return switch (opcode) {
 
@@ -198,7 +197,7 @@ final class ControlUnit {
         return switch (opcode) {
 
             // -- J: jump=true, jumpReg=false; no register write.
-            // PC target = PC + sign_extend(dist26).
+            // PC target = PC + 4 + sign_extend(dist26).
             case J -> new ControlSignals(
                     false,
                     false,
@@ -208,7 +207,7 @@ final class ControlUnit {
                     false);
 
             // -- JAL: jump=true, jalLink=true, regWrite=true.
-            // PC target = PC + sign_extend(dist26); R31 ← PC + 4.
+            // PC target = PC + 4 + sign_extend(dist26); R31 ← PC + 4.
             case JAL -> new ControlSignals(
                     true,
                     false,

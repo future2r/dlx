@@ -7,6 +7,7 @@ import javafx.fxml.FXML;
 import javafx.scene.Parent;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.util.Subscription;
 import name.ulbricht.dlx.simulator.CPU;
 import name.ulbricht.dlx.ui.i18n.Messages;
 
@@ -24,6 +25,8 @@ public final class MemoryController {
     @FXML
     private TableView<MemoryRow> memoryTable;
 
+    private Subscription refreshSubscription = Subscription.EMPTY;
+
     /// Creates a new memory controller instance.
     ///
     /// @param activeProcessor the observable value providing the currently
@@ -38,7 +41,8 @@ public final class MemoryController {
         this.memoryTable.getSelectionModel().setCellSelectionEnabled(true);
 
         // Repaint visible cells whenever the ViewModel signals a data change.
-        this.viewModel.refreshFlagProperty().subscribe(() -> this.memoryTable.refresh());
+        this.refreshSubscription = this.viewModel.refreshFlagProperty()
+                .subscribe(() -> this.memoryTable.refresh());
 
         // Build the columns programmatically.
         buildColumns();
@@ -94,6 +98,9 @@ public final class MemoryController {
     }
 
     void dispose() {
+        this.refreshSubscription.unsubscribe();
         this.viewModel.processorProperty().unbind();
+        // Removes the listeners from the processor
+        this.viewModel.processorProperty().set(null);
     }
 }

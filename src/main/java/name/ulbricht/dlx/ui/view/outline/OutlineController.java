@@ -14,6 +14,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
+import javafx.util.Subscription;
 import name.ulbricht.dlx.asm.parser.ParsedProgram;
 import name.ulbricht.dlx.ui.event.TextPositionEvent;
 import name.ulbricht.dlx.ui.view.editor.EditorView;
@@ -33,6 +34,9 @@ public final class OutlineController {
     private TreeTableView<OutlineItem> structureTreeTableView;
     private final TreeItem<OutlineItem> dataRoot;
     private final TreeItem<OutlineItem> codeRoot;
+
+    private Subscription parsedProgramSubscription = Subscription.EMPTY;
+    private Subscription activeEditorSubscription = Subscription.EMPTY;
 
     private final ObjectProperty<EventHandler<TextPositionEvent>> onTextPosition = new SimpleObjectProperty<>();
 
@@ -58,11 +62,12 @@ public final class OutlineController {
         root.getChildren().addAll(List.of(this.codeRoot, this.dataRoot));
         this.structureTreeTableView.setRoot(root);
 
-        // Update the tree on changes to the compiled program
-        this.viewModel.parsedProgramProperty().subscribe(this::parsedProgramChanged);
+        // Update the tree on changes to the parsed program
+        this.parsedProgramSubscription = this.viewModel.parsedProgramProperty()
+                .subscribe(this::parsedProgramChanged);
 
         // React on changes of the active editor view
-        this.activeEditorView.subscribe(this::activeEditorChanged);
+        this.activeEditorSubscription = this.activeEditorView.subscribe(this::activeEditorChanged);
     }
 
     /// {@return the root node of the outline view}
@@ -76,7 +81,9 @@ public final class OutlineController {
     }
 
     void dispose() {
+        this.activeEditorSubscription.unsubscribe();
         activeEditorChanged(null);
+        this.parsedProgramSubscription.unsubscribe();
     }
 
     private void activeEditorChanged(final EditorView newEditorView) {
@@ -133,7 +140,7 @@ public final class OutlineController {
             final var handler = getOnTextPosition();
 
             if (position != null && handler != null) {
-                handler.handle(new TextPositionEvent(item.getTextPosition()));
+                handler.handle(new TextPositionEvent(position, item.getSourceId()));
             }
         }
     }

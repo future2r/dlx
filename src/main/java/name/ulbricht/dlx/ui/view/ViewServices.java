@@ -12,9 +12,11 @@ import name.ulbricht.dlx.service.Services;
 /// referenced from FXML via `fx:factory`.
 public final class ViewServices {
 
-    private static final Executor UI_EXECUTOR = Platform::runLater;
+    private static final Executor UI_EXECUTOR = new ThrottledExecutor(Platform::runLater,
+            Platform::isFxApplicationThread);
 
-    /// {@return an executor that executes tasks on the JavaFX application thread}
+    /// {@return an executor that executes tasks on the JavaFX application thread and
+    /// slows down background threads that submit too many of them}
     public static Executor uiExecutor() {
         return UI_EXECUTOR;
     }

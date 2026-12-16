@@ -44,10 +44,10 @@ public final class Stages {
         requireNonNull(stage);
 
         if (stage.isMaximized()) {
-            return new StageState(true, 0, 0, 0, 0);
+            return StageState.ofMaximized();
         }
 
-        return new StageState(false, (int) stage.getX(), (int) stage.getY(), (int) stage.getWidth(),
+        return StageState.ofNormal((int) stage.getX(), (int) stage.getY(), (int) stage.getWidth(),
                 (int) stage.getHeight());
     }
 

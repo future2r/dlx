@@ -6,15 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import name.ulbricht.dlx.asm.TestPrograms;
 import name.ulbricht.dlx.simulator.Access;
 import name.ulbricht.dlx.simulator.CPU;
-import name.ulbricht.dlx.simulator.CycleListener;
 import name.ulbricht.dlx.simulator.MemoryAccessListener;
 
 @DisplayName("Memory view model")
@@ -99,7 +100,7 @@ final class MemoryViewModelTest {
         @DisplayName("after swapping processor, access highlights are cleared")
         void swappingProcessorClearsAccessHighlights() {
             MemoryViewModelTest.this.viewModel.setProcessor(MemoryViewModelTest.this.cpu);
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.READ, 0, new byte[1]));
 
             MemoryViewModelTest.this.viewModel.setProcessor(new CPU(MEM_SIZE));
@@ -120,7 +121,7 @@ final class MemoryViewModelTest {
         @Test
         @DisplayName("READ access marks bytes as READ")
         void readAccessMarksBytesAsRead() {
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.READ, 4, new byte[2]));
 
             final var row = MemoryViewModelTest.this.viewModel.getRows().getFirst();
@@ -131,7 +132,7 @@ final class MemoryViewModelTest {
         @Test
         @DisplayName("READ access does not change shadow data")
         void readAccessDoesNotChangeShadow() {
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.READ, 2, new byte[] { 99 }));
 
             assertEquals(0, MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteValue(2));
@@ -140,7 +141,7 @@ final class MemoryViewModelTest {
         @Test
         @DisplayName("WRITE access updates shadow data")
         void writeAccessUpdatesShadow() {
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 3, new byte[] { 42 }));
 
             assertEquals(42, MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteValue(3));
@@ -149,7 +150,7 @@ final class MemoryViewModelTest {
         @Test
         @DisplayName("WRITE access marks bytes as WRITE")
         void writeAccessMarksBytesAsWrite() {
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 3, new byte[] { 42 }));
 
             assertEquals(Access.WRITE,
@@ -159,7 +160,7 @@ final class MemoryViewModelTest {
         @Test
         @DisplayName("multi-byte WRITE updates every byte in the range")
         void multiByteWriteUpdatesRange() {
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 6, new byte[] { 1, 2, 3, 4 }));
 
             final var row = MemoryViewModelTest.this.viewModel.getRows().getFirst();
@@ -173,7 +174,7 @@ final class MemoryViewModelTest {
         @DisplayName("WRITE spanning two rows updates both rows")
         void writeSpanningRowsUpdatesBothRows() {
             // Addresses 14–15 are row 0, cols 14–15; addresses 16–17 are row 1, cols 0–1.
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 14, new byte[] { 10, 20, 30, 40 }));
 
             final var row0 = MemoryViewModelTest.this.viewModel.getRows().getFirst();
@@ -188,7 +189,7 @@ final class MemoryViewModelTest {
         @DisplayName("access exceeding memory boundary is safely truncated")
         void accessBeyondBoundaryIsTruncated() {
             // Write 4 bytes starting at address 30; only bytes 30 and 31 fit.
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 30, new byte[] { 1, 2, 3, 4 }));
 
             final var row1 = MemoryViewModelTest.this.viewModel.getRows().get(1);
@@ -201,7 +202,7 @@ final class MemoryViewModelTest {
         void accessTogglesRefreshFlag() {
             final var before = MemoryViewModelTest.this.viewModel.getRefreshFlag();
 
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.READ, 0, new byte[1]));
 
             assertTrue(before != MemoryViewModelTest.this.viewModel.getRefreshFlag());
@@ -217,45 +218,45 @@ final class MemoryViewModelTest {
             MemoryViewModelTest.this.viewModel.setProcessor(MemoryViewModelTest.this.cpu);
         }
 
-        private CycleListener.Cycle cycleOf(final CycleListener.CycleState state) {
-            return new CycleListener.Cycle(state, 0, 0, false,
-                    MemoryViewModelTest.this.cpu.getPipelineSnapshot());
-        }
-
         @Test
         @DisplayName("cycle START clears all access highlights")
-        void cycleStartClearsAccessHighlights() {
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+        void cycleStartClearsAccessHighlights() throws InterruptedException {
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.READ, 4, new byte[1]));
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
+            MemoryViewModelTest.this.viewModel.updateMemoryAccess(
                     new MemoryAccessListener.MemoryAccess(Access.WRITE, 20, new byte[] { 1 }));
 
-            MemoryViewModelTest.this.viewModel.onCycle(cycleOf(CycleListener.CycleState.START));
+            MemoryViewModelTest.this.cpu.step();
 
             assertNull(MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteAccess(4));
             assertNull(MemoryViewModelTest.this.viewModel.getRows().get(1).getByteAccess(4));
         }
 
         @Test
-        @DisplayName("cycle START toggles the refresh flag")
-        void cycleStartTogglesRefreshFlag() {
-            final var before = MemoryViewModelTest.this.viewModel.getRefreshFlag();
+        @DisplayName("a cycle requests a repaint for the cleared highlights and for the fetched instruction")
+        void cycleStartTogglesRefreshFlag() throws InterruptedException {
+            final var repaints = new AtomicInteger();
+            MemoryViewModelTest.this.viewModel.refreshFlagProperty()
+                    .addListener((_, _, _) -> repaints.incrementAndGet());
 
-            MemoryViewModelTest.this.viewModel.onCycle(cycleOf(CycleListener.CycleState.START));
+            MemoryViewModelTest.this.cpu.step();
 
-            assertTrue(before != MemoryViewModelTest.this.viewModel.getRefreshFlag());
+            assertEquals(2, repaints.get());
         }
 
         @Test
-        @DisplayName("cycle END does not clear access highlights")
-        void cycleEndDoesNotClearAccessHighlights() {
-            MemoryViewModelTest.this.viewModel.memoryAccessed(
-                    new MemoryAccessListener.MemoryAccess(Access.READ, 5, new byte[1]));
+        @DisplayName("the access highlights of a cycle stay after its end")
+        void cycleEndDoesNotClearAccessHighlights() throws InterruptedException {
+            final var processor = MemoryViewModelTest.this.cpu;
+            processor.loadProgram(TestPrograms.compile(".text\nsw 16(r0), r0\ntrap 0").program());
 
-            MemoryViewModelTest.this.viewModel.onCycle(cycleOf(CycleListener.CycleState.END));
+            // The store is in MEM in the fourth cycle
+            for (var i = 0; i < 4; i++) {
+                processor.step();
+            }
 
-            assertEquals(Access.READ,
-                    MemoryViewModelTest.this.viewModel.getRows().getFirst().getByteAccess(5));
+            assertEquals(Access.WRITE,
+                    MemoryViewModelTest.this.viewModel.getRows().get(1).getByteAccess(0));
         }
     }
 }

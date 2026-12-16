@@ -8,10 +8,10 @@ import static java.util.Objects.requireNonNull;
 ///
 /// ## Why forwarding is necessary
 /// In a pipelined processor, the WB stage writes its result to the register file
-/// at the end of a cycle. The ID stage reads the register file at the beginning
-/// of a cycle two cycles earlier. Without forwarding, any instruction that
-/// produces a value in EX or MEM would cause a two- or three-cycle stall before
-/// the next instruction could safely read that value.
+/// three cycles after ID has decoded the instruction. The ID stage can read it in
+/// that same cycle at the earliest. Without forwarding, an instruction that needs
+/// the result of one of its two predecessors would have to wait in ID for one or
+/// two cycles.
 ///
 /// Forwarding eliminates most stalls by routing the result directly from the
 /// pipeline latch where it sits to the ALU input it is needed. Only the load-use

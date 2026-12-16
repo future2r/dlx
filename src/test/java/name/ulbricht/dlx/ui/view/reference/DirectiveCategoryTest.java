@@ -2,7 +2,6 @@ package name.ulbricht.dlx.ui.view.reference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import java.util.EnumSet;
 
@@ -40,23 +39,6 @@ final class DirectiveCategoryTest {
             for (final var category : DirectiveCategory.values()) {
                 assertFalse(category.directives().isEmpty(),
                         "Category " + category + " is empty");
-            }
-        }
-    }
-
-    @Nested
-    @DisplayName("categoryOf")
-    final class CategoryOf {
-
-        @Test
-        @DisplayName("returns correct category for every directive")
-        void returnsCorrectCategory() {
-            for (final var category : DirectiveCategory.values()) {
-                for (final var directive : category.directives()) {
-                    final var result = DirectiveCategory.categoryOf(directive);
-                    assertNotNull(result);
-                    assertEquals(category, result);
-                }
             }
         }
     }

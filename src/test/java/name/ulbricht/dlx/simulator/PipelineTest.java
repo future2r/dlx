@@ -5,19 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.UUID;
+import java.nio.ByteBuffer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
-import name.ulbricht.dlx.asm.compiler.CompiledProgram;
-import name.ulbricht.dlx.asm.compiler.Compiler;
-import name.ulbricht.dlx.asm.lexer.Lexer;
-import name.ulbricht.dlx.asm.lexer.LexerMode;
-import name.ulbricht.dlx.asm.linker.LinkedProgram;
-import name.ulbricht.dlx.asm.parser.Parser;
+import name.ulbricht.dlx.asm.TestPrograms;
 
 /// Verifies the cycle-by-cycle pipeline state for a small example program.
 ///
@@ -59,7 +56,7 @@ final class PipelineTest {
 
     @BeforeEach
     void setUp() {
-        final var compiled = compile("""
+        final var compiled = TestPrograms.compile("""
                 .data
                 a:   .word 10
                 b:   .word 32
@@ -70,8 +67,6 @@ final class PipelineTest {
                 add r3, r1, r2
                 sw res(r0), r3
                 trap 0""");
-        assertFalse(compiled.hasErrors(),
-                "Expected no errors but got: " + compiled.diagnostics());
 
         this.cpu = new CPU();
         this.cpu.loadProgram(compiled.program());
@@ -467,6 +462,20 @@ final class PipelineTest {
             assertEquals("SW 28(R0), R3", InstructionFormatter.format(SW_RES));
             assertEquals("TRAP #0x00", InstructionFormatter.format(TRAP_0));
         }
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', textBlock = """
+                andi r1, r2, 0xFFFF | ANDI R1, R2, #65535
+                ori  r1, r2, 0x8000 | ORI R1, R2, #32768
+                xori r1, r2, 0xFFFF | XORI R1, R2, #65535
+                addi r1, r2, -1     | ADDI R1, R2, #-1
+                trap 256            | TRAP #0x100
+                """)
+        @DisplayName("Shows immediates the way the instruction uses them")
+        void formatsImmediates(final String source, final String expected) {
+            final var program = TestPrograms.compile(".text\n" + source).program();
+            assertEquals(expected, InstructionFormatter.format(ByteBuffer.wrap(program).getInt()));
+        }
     }
 
     @Nested
@@ -474,9 +483,9 @@ final class PipelineTest {
     final class CycleSnapshot {
 
         @Test
-        @DisplayName("cycleEnd delivers post-commit pipeline snapshot matching CPU state")
+        @DisplayName("The END event delivers post-commit pipeline snapshot matching CPU state")
         void listenerReceivesSnapshot() throws InterruptedException {
-            // cycleEnd fires AFTER commitCycle(), so it delivers the post-cycle
+            // The END event is sent AFTER commitCycle(), so it delivers the post-cycle
             // state. Run one cycle, capture the cycle snapshot, then compare it
             // against a snapshot taken directly from the CPU after the step.
             final var holder = new CycleListener.Cycle[1];
@@ -503,11 +512,5 @@ final class PipelineTest {
         while (this.cpu.getCycles() < targetCycle) {
             this.cpu.step();
         }
-    }
-
-    private static CompiledProgram compile(final String source) {
-        final var tokenized = new Lexer(LexerMode.ASSEMBLER).tokenize(UUID.randomUUID(), source);
-        final var parsed = new Parser().parse(LinkedProgram.singleUnit(tokenized));
-        return new Compiler().compile(parsed);
     }
 }

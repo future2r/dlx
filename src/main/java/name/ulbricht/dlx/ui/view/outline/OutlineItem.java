@@ -3,6 +3,7 @@ package name.ulbricht.dlx.ui.view.outline;
 import static java.util.Objects.requireNonNull;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -25,33 +26,41 @@ import name.ulbricht.dlx.util.TextPosition;
 public final class OutlineItem {
 
     static OutlineItem dataSection() {
-        return new OutlineItem(null, Messages.getString("outline.dataSection"), null, null);
+        return new OutlineItem(null, null, Messages.getString("outline.dataSection"), null, null);
     }
 
     static OutlineItem codeSection() {
-        return new OutlineItem(null, Messages.getString("outline.codeSection"), null, null);
+        return new OutlineItem(null, null, Messages.getString("outline.codeSection"), null, null);
     }
 
     static OutlineItem data(final ParsedDataDeclaration data) {
         requireNonNull(data);
 
-        return new OutlineItem(data.pos(), data.label(), data.directive(), formatValues(data.values()));
+        return new OutlineItem(data.sourceId(), data.pos(), data.label(), data.directive(),
+                formatValues(data.values()));
     }
 
     private static String formatValues(final List<Object> values) {
         return values.stream()
                 .map(value -> switch (value) {
                     case final Number n -> n.toString();
-                    case final String s -> "\"%s\"".formatted(s);
+                    case final String s -> quote(s);
                     default -> throw new IllegalStateException("Unexpected value type: " + value.getClass().getName());
                 })
                 .collect(Collectors.joining(", "));
     }
 
+    /// {@return the string as it is written in the source code}
+    private static String quote(final String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t")
+                .replace("\r", "\\r").replace("\0", "\\0") + "\"";
+    }
+
     static OutlineItem instruction(final ParsedInstruction instruction) {
         requireNonNull(instruction);
 
-        return new OutlineItem(instruction.pos(), instruction.label(), instruction.opcode(),
+        return new OutlineItem(instruction.sourceId(), instruction.pos(), instruction.label(),
+                instruction.opcode(),
                 formatOperands(instruction.operands()));
     }
 
@@ -70,17 +79,24 @@ public final class OutlineItem {
                 .collect(Collectors.joining(", "));
     }
 
+    private final UUID sourceId;
     private final ReadOnlyObjectWrapper<TextPosition> textPosition = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyStringWrapper label = new ReadOnlyStringWrapper();
     private final ReadOnlyStringWrapper keyword = new ReadOnlyStringWrapper();
     private final ReadOnlyStringWrapper operands = new ReadOnlyStringWrapper();
 
-    private OutlineItem(final TextPosition textPosition, final String label, final String keyword,
-            final String operands) {
+    private OutlineItem(final UUID sourceId, final TextPosition textPosition, final String label,
+            final String keyword, final String operands) {
+        this.sourceId = sourceId;
         this.textPosition.set(textPosition);
         this.label.set(label);
         this.keyword.set(keyword);
         this.operands.set(operands);
+    }
+
+    /// {@return the ID of the source the item is from, `null` for a section}
+    public UUID getSourceId() {
+        return this.sourceId;
     }
 
     /// {@return a read-only property for the text position}

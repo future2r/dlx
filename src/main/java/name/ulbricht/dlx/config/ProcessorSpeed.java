@@ -11,10 +11,10 @@ public enum ProcessorSpeed {
     /// 250 milliseconds per cycle.
     FAST(Duration.ofMillis(250)),
 
-    /// 500 milliseconds per cycle.
+    /// 500 milliseconds per cycle — the default preset.
     MEDIUM(Duration.ofMillis(500)),
 
-    /// 1 second per cycle — the default preset.
+    /// 1 second per cycle.
     SLOW(Duration.ofSeconds(1));
 
     private final Duration duration;

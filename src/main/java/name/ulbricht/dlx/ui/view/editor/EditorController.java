@@ -11,6 +11,8 @@ import javafx.fxml.FXML;
 import javafx.scene.Parent;
 import javafx.util.Subscription;
 import jfx.incubator.scene.control.richtext.CodeArea;
+import jfx.incubator.scene.control.richtext.LineEnding;
+import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 import name.ulbricht.dlx.util.TextPosition;
@@ -128,19 +130,12 @@ public final class EditorController {
     void showEditPosition(final TextPosition position) {
         requireNonNull(position);
 
+        // The text may have been changed since the position was determined
+        final var line = Math.min(position.line(), this.sourceCodeArea.getParagraphCount() - 1);
+        final var column = Math.min(position.column(), this.sourceCodeArea.getPlainText(line).length());
+
         this.sourceCodeArea.requestFocus();
-        this.sourceCodeArea.moveDocumentStart();
-
-        final var line = position.line();
-        for (var i = 0; i < line; i++) {
-            this.sourceCodeArea.moveParagraphDown();
-        }
-
-        final var column = position.column();
-        for (var i = 0; i < column; i++) {
-            this.sourceCodeArea.moveRight();
-        }
-
+        this.sourceCodeArea.select(TextPos.ofLeading(line, column));
     }
 
     /// Updates the view model when the user edits the source code.
@@ -157,17 +152,31 @@ public final class EditorController {
         }
     }
 
-    /// Updates the code area when the view model's source code changes.
+    /// Updates the code area when the view model's source code changes. The new
+    /// text is not part of the undo history, and its line separator is kept when the text is edited.
     private void viewModelSourceChanged() {
         if (!this.updatingFromView) {
             this.updatingFromModel = true;
             try {
                 final var source = this.viewModel.getSource();
+                this.codeModel.setUndoRedoEnabled(false);
                 this.sourceCodeArea.setText(source);
+                this.sourceCodeArea.setLineEnding(lineEndingOf(source));
             } finally {
+                this.codeModel.setUndoRedoEnabled(true);
                 this.updatingFromModel = false;
             }
         }
+    }
+
+    private static LineEnding lineEndingOf(final String source) {
+        if (source.contains("\r\n")) {
+            return LineEnding.CRLF;
+        }
+        if (source.contains("\n")) {
+            return LineEnding.LF;
+        }
+        return source.contains("\r") ? LineEnding.CR : LineEnding.system();
     }
 
     void refreshSyntaxHighlighting() {

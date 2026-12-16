@@ -11,6 +11,8 @@ import name.ulbricht.dlx.simulator.CPU;
 /// Service to run the processor in a background thread.
 public final class RunService extends Service<Void> {
 
+    private static final System.Logger LOG = System.getLogger(RunService.class.getName());
+
     private final ObjectProperty<CPU> processor = new SimpleObjectProperty<>();
     private final BooleanProperty debug = new SimpleBooleanProperty();
 
@@ -50,6 +52,11 @@ public final class RunService extends Service<Void> {
     /// @param debug whether to run in debug mode
     public void setDebug(final boolean debug) {
         debugProperty().set(debug);
+    }
+
+    @Override
+    protected void failed() {
+        LOG.log(System.Logger.Level.ERROR, "The program was aborted: " + getException().getMessage(), getException());
     }
 
     @Override

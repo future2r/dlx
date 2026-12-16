@@ -14,15 +14,19 @@ import javafx.beans.property.ReadOnlyLongProperty;
 import javafx.beans.property.ReadOnlyLongWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.util.Subscription;
 import name.ulbricht.dlx.asm.compiler.CompiledProgram;
 import name.ulbricht.dlx.config.UserPreferences;
 import name.ulbricht.dlx.service.Services;
 import name.ulbricht.dlx.service.TrapHandler;
 import name.ulbricht.dlx.simulator.CPU;
 import name.ulbricht.dlx.simulator.CycleListener;
+import name.ulbricht.dlx.ui.view.ProcessorUpdates;
 
 /// View model for the main application view.
-public final class MainViewModel implements CycleListener {
+public final class MainViewModel {
+
+    private static final System.Logger LOG = System.getLogger(MainViewModel.class.getName());
 
     private final ReadOnlyObjectWrapper<CPU> processor = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<UUID> programId = new ReadOnlyObjectWrapper<>();
@@ -31,8 +35,8 @@ public final class MainViewModel implements CycleListener {
     private final ReadOnlyBooleanWrapper halted = new ReadOnlyBooleanWrapper();
 
     private final Executor uiExecutor;
+    private Subscription processorSubscription = Subscription.EMPTY;
     private final UserPreferences userPreferences;
-    private final TrapHandler trapHandler = new TrapHandler(Services.console());
 
     /// Creates a new main view model instance.
     ///
@@ -44,7 +48,7 @@ public final class MainViewModel implements CycleListener {
         this.uiExecutor = requireNonNull(uiExecutor);
         this.userPreferences = requireNonNull(userPreferences);
 
-        this.processor.subscribe(this::processorChanged);
+        this.processor.subscribe((_, newProcessor) -> processorChanged(newProcessor));
         this.processor.set(createProcessor());
     }
 
@@ -88,11 +92,9 @@ public final class MainViewModel implements CycleListener {
         return haltedProperty().get();
     }
 
-    private void processorChanged(final CPU oldProcessor, final CPU newProcessor) {
-        if (oldProcessor != null) {
-            oldProcessor.removeCycleListener(this);
-            oldProcessor.removeTrapListener(this.trapHandler);
-        }
+    private void processorChanged(final CPU newProcessor) {
+        this.processorSubscription.unsubscribe();
+        this.processorSubscription = Subscription.EMPTY;
 
         this.programId.set(null);
         this.cycles.set(0);
@@ -100,15 +102,20 @@ public final class MainViewModel implements CycleListener {
         this.halted.set(false);
 
         if (newProcessor != null) {
-            newProcessor.addCycleListener(this);
-            newProcessor.addTrapListener(this.trapHandler);
+            final var updates = new ProcessorUpdates(this.uiExecutor);
+            final CycleListener cycleListener = cycle -> cycleChanged(cycle, updates);
+            final var trapHandler = new TrapHandler(Services.console());
+            newProcessor.addCycleListener(cycleListener);
+            newProcessor.addTrapListener(trapHandler);
+            this.processorSubscription = () -> {
+                updates.stop();
+                trapHandler.stop();
+                newProcessor.removeCycleListener(cycleListener);
+                newProcessor.removeTrapListener(trapHandler);
+            };
             this.cycles.set(newProcessor.getCycles());
             this.programCounter.set(newProcessor.getProgramCounter());
             this.halted.set(newProcessor.isHalted());
-        } else {
-            this.cycles.set(0);
-            this.programCounter.set(0);
-            this.halted.set(false);
         }
     }
 
@@ -128,24 +135,35 @@ public final class MainViewModel implements CycleListener {
         return cpu;
     }
 
-    void loadProgram(final CompiledProgram compiledProgram) {
+    /// Loads a program into the processor and clears the console. A program that does not fit into the
+    /// memory is reported in the log, and the processor keeps its current program.
+    ///
+    /// @param compiledProgram the program to load, must not be `null`
+    /// @return whether the program was loaded
+    boolean loadProgram(final CompiledProgram compiledProgram) {
         requireNonNull(compiledProgram);
 
-        this.processor.get().loadProgram(compiledProgram.program());
-        this.programId.set(compiledProgram.id());
+        try {
+            this.processor.get().loadProgram(compiledProgram.program());
+            this.programId.set(compiledProgram.id());
+            Services.console().clear();
+            return true;
+        } catch (final IllegalArgumentException ex) {
+            LOG.log(System.Logger.Level.ERROR, "The program was not loaded: " + ex.getMessage(), ex);
+            return false;
+        }
     }
 
     void reset() {
-        this.programId.set(null);
-        Services.console().clear();
+        // A stopped program may still be finishing its last cycle: its output ends with its processor
         this.processor.set(createProcessor());
+        Services.console().clear();
     }
 
-    @Override
-    public void onCycle(final CycleListener.Cycle cycle) {
-        // Events may originate from the CPU's virtual thread.
+    // Called by the thread that runs the processor
+    private void cycleChanged(final CycleListener.Cycle cycle, final ProcessorUpdates updates) {
         if (cycle.state() == CycleListener.CycleState.END) {
-            this.uiExecutor.execute(() -> handleCycleEnd(cycle));
+            updates.execute(() -> handleCycleEnd(cycle));
         }
     }
 

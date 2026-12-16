@@ -12,5 +12,5 @@
 .hint-label {
     -fx-font-size: 0.85em;
     -fx-padding: 4 0 0 0;
-    -fx-text-wrap: true;
+    -fx-wrap-text: true;
 }

@@ -10,10 +10,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
-import name.ulbricht.dlx.asm.lexer.Lexer;
-import name.ulbricht.dlx.asm.lexer.LexerMode;
+import name.ulbricht.dlx.asm.Diagnostic;
+import name.ulbricht.dlx.asm.linker.BufferProvider;
 import name.ulbricht.dlx.asm.linker.LinkedProgram;
+import name.ulbricht.dlx.asm.linker.Linker;
 import name.ulbricht.dlx.util.TextPosition;
 
 @SuppressWarnings("boxing")
@@ -209,20 +212,20 @@ final class ParserTest {
                     trap 0""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(2, 0), "main", "trap",
-                            List.of(new ImmediateOperand(0)))),
+                            List.of(new ImmediateOperand(0, false)))),
                     program.code());
         }
 
         @Test
         @DisplayName("Label on instruction line overrides pending label")
         void labelOnSameLineWins() {
-            final var program = parse("""
+            final var program = new Parser().parse(lex("""
                     .text
                     foo:
-                    bar: trap 0""");
+                    bar: trap 0"""));
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(2, 5), "bar", "trap",
-                            List.of(new ImmediateOperand(0)))),
+                            List.of(new ImmediateOperand(0, false)))),
                     program.code());
         }
     }
@@ -239,7 +242,7 @@ final class ParserTest {
                     trap 0""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "trap",
-                            List.of(new ImmediateOperand(0)))),
+                            List.of(new ImmediateOperand(0, false)))),
                     program.code());
         }
 
@@ -278,7 +281,7 @@ final class ParserTest {
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "addi",
                             List.of(new RegisterOperand(2), new RegisterOperand(1),
-                                    new ImmediateOperand(10)))),
+                                    new ImmediateOperand(10, false)))),
                     program.code());
         }
 
@@ -304,7 +307,7 @@ final class ParserTest {
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "addi",
                             List.of(new RegisterOperand(2), new RegisterOperand(1),
-                                    new ImmediateOperand(-5)))),
+                                    new ImmediateOperand(-5, false)))),
                     program.code());
         }
 
@@ -316,7 +319,7 @@ final class ParserTest {
                     lw r2, 100(r0)""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "lw",
-                            List.of(new RegisterOperand(2), new MemoryOperand(100, 0)))),
+                            List.of(new RegisterOperand(2), new MemoryOperand(100, false, 0)))),
                     program.code());
         }
 
@@ -341,7 +344,7 @@ final class ParserTest {
                     lw r1, 8(r3)""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "lw",
-                            List.of(new RegisterOperand(1), new MemoryOperand(8, 3)))),
+                            List.of(new RegisterOperand(1), new MemoryOperand(8, false, 3)))),
                     program.code());
         }
 
@@ -353,7 +356,7 @@ final class ParserTest {
                     sw 8(r0), r2""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "sw",
-                            List.of(new MemoryOperand(8, 0), new RegisterOperand(2)))),
+                            List.of(new MemoryOperand(8, false, 0), new RegisterOperand(2)))),
                     program.code());
         }
 
@@ -378,7 +381,7 @@ final class ParserTest {
                     lhi r1, 0x1234""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "lhi",
-                            List.of(new RegisterOperand(1), new ImmediateOperand(0x1234)))),
+                            List.of(new RegisterOperand(1), new ImmediateOperand(0x1234, true)))),
                     program.code());
         }
 
@@ -512,12 +515,12 @@ final class ParserTest {
                             new ParsedInstruction(SOURCE_ID, pos(6, 4), null, "addi",
                                     List.of(new RegisterOperand(2),
                                             new RegisterOperand(1),
-                                            new ImmediateOperand(10))),
+                                            new ImmediateOperand(10, false))),
                             new ParsedInstruction(SOURCE_ID, pos(7, 4), null, "sw",
                                     List.of(new LabelMemoryOperand("op", 0),
                                             new RegisterOperand(2))),
                             new ParsedInstruction(SOURCE_ID, pos(8, 4), null, "trap",
-                                    List.of(new ImmediateOperand(0)))),
+                                    List.of(new ImmediateOperand(0, false)))),
                     program.code());
         }
     }
@@ -525,6 +528,15 @@ final class ParserTest {
     @Nested
     @DisplayName("Error handling")
     final class ErrorHandling {
+
+        @Test
+        @DisplayName("A label in front of .include is reported")
+        void errorLabelBeforeInclude() {
+            final var program = new Parser().parse(lex("part: .include \"part.s\""));
+
+            assertEquals(List.of(".include must be at the start of a line, without a label"),
+                    program.diagnostics().stream().map(Diagnostic::message).toList());
+        }
 
         @Test
         @DisplayName("Unsupported directive produces error")
@@ -560,6 +572,38 @@ final class ParserTest {
         }
     }
 
+    @Nested
+    @DisplayName("Labels without an element")
+    final class UnattachedLabels {
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            ".text\nlost:\nbar: trap 0",
+            ".text\nlost:\n.data\n.word 1",
+            ".data\nlost:\n.text\ntrap 0",
+            ".text\ntrap 0\nlost:",
+            ".text\ntrap 0\nlost:\n\n; comment\n"
+        })
+        @DisplayName("A label that names no element produces a warning")
+        void warning(final String source) {
+            final var program = new Parser().parse(lex(source));
+
+            assertEquals(1, program.diagnostics().size());
+            final var diagnostic = program.diagnostics().getFirst();
+            assertEquals(Diagnostic.Severity.WARNING, diagnostic.severity());
+            assertEquals("Label 'lost' is ignored: no instruction or data declaration follows",
+                    diagnostic.message());
+            assertEquals(source.lines().toList().indexOf("lost:"), diagnostic.pos().line());
+        }
+
+        @Test
+        @DisplayName("Empty lines and comments may follow a label")
+        void emptyLines() {
+            final var program = parse(".text\nfoo:\n\n; comment\ntrap 0");
+            assertEquals("foo", program.code().getFirst().label());
+        }
+    }
+
     private static TextPosition pos(final int line, final int col) {
         return new TextPosition(line, col);
     }
@@ -572,6 +616,6 @@ final class ParserTest {
     }
 
     private static LinkedProgram lex(final String source) {
-        return LinkedProgram.singleUnit(new Lexer(LexerMode.ASSEMBLER).tokenize(SOURCE_ID, source));
+        return new Linker().link(SOURCE_ID, null, source, BufferProvider.NONE);
     }
 }

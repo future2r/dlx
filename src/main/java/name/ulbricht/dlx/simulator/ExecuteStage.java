@@ -42,9 +42,7 @@ final class ExecuteStage {
     /// Executes the instruction in `idEx` and returns the EX stage output.
     ///
     /// The `exMem` and `memWb` parameters are the **current** (pre-commit) latch
-    /// values, used as forwarding sources. The CPU computes MEM and WB outputs first
-    /// and passes `newMemWb` here so that MEM/WB forwarding is up-to-date within the
-    /// same clock cycle.
+    /// values, used as forwarding sources.
     ///
     /// @param idEx  the ID/EX latch for the instruction being executed
     /// @param exMem the current EX/MEM latch (EX/MEM forwarding source)

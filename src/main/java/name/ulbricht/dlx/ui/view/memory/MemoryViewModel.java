@@ -6,24 +6,26 @@ import java.util.Arrays;
 import java.util.concurrent.Executor;
 
 import javafx.beans.NamedArg;
-import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyListProperty;
 import javafx.beans.property.ReadOnlyListWrapper;
-import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.util.Subscription;
 import name.ulbricht.dlx.simulator.Access;
 import name.ulbricht.dlx.simulator.CPU;
 import name.ulbricht.dlx.simulator.CycleListener;
 import name.ulbricht.dlx.simulator.MemoryAccessListener;
+import name.ulbricht.dlx.ui.view.ProcessorUpdates;
 
 /// View model for the memory hex viewer.
-public final class MemoryViewModel implements CycleListener, MemoryAccessListener {
+public final class MemoryViewModel {
 
     private final Executor uiExecutor;
+    private Subscription processorSubscription = Subscription.EMPTY;
 
     private final ObjectProperty<CPU> processor = new SimpleObjectProperty<>();
 
@@ -31,7 +33,7 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
     private final ReadOnlyListWrapper<MemoryRow> rows = new ReadOnlyListWrapper<>(
             FXCollections.unmodifiableObservableList(this.modifiableRows));
 
-    private final BooleanProperty refreshFlag = new SimpleBooleanProperty();
+    private final ReadOnlyBooleanWrapper refreshFlag = new ReadOnlyBooleanWrapper();
 
     /// Shadow copy of the memory contents, updated only on the FX thread.
     private byte[] shadow = new byte[0];
@@ -45,7 +47,7 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
     public MemoryViewModel(@NamedArg("uiExecutor") final Executor uiExecutor) {
         this.uiExecutor = requireNonNull(uiExecutor);
 
-        this.processor.subscribe(this::processorChanged);
+        this.processor.subscribe((_, newProcessor) -> processorChanged(newProcessor));
     }
 
     // -------------------------------------------------------------------------
@@ -85,7 +87,7 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
     ///
     /// @return a read-only property that toggles on each data change
     public ReadOnlyBooleanProperty refreshFlagProperty() {
-        return this.refreshFlag;
+        return this.refreshFlag.getReadOnlyProperty();
     }
 
     /// {@return the current value of the refresh flag}
@@ -99,15 +101,25 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
         this.refreshFlag.set(!this.refreshFlag.get());
     }
 
-    private void processorChanged(final CPU oldProcessor, final CPU newProcessor) {
-        if (oldProcessor != null) {
-            oldProcessor.removeCycleListener(this);
-            oldProcessor.getMemory().removeAccessListener(this);
-        }
+    private void processorChanged(final CPU newProcessor) {
+        this.processorSubscription.unsubscribe();
+        this.processorSubscription = Subscription.EMPTY;
 
         this.modifiableRows.clear();
 
         if (newProcessor != null) {
+            // First the listener, then the values: the processor may be running
+            final var updates = new ProcessorUpdates(this.uiExecutor);
+            final CycleListener cycleListener = cycle -> cycleChanged(cycle, updates);
+            final MemoryAccessListener accessListener = access -> updates.execute(() -> updateMemoryAccess(access));
+            newProcessor.addCycleListener(cycleListener);
+            newProcessor.getMemory().addAccessListener(accessListener);
+            this.processorSubscription = () -> {
+                updates.stop();
+                newProcessor.removeCycleListener(cycleListener);
+                newProcessor.getMemory().removeAccessListener(accessListener);
+            };
+
             final var memSize = newProcessor.getMemory().size();
             this.shadow = newProcessor.getMemory().snapshot();
             this.accessState = new Access[memSize];
@@ -117,22 +129,13 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
             for (var i = 0; i < rowCount; i++) {
                 this.modifiableRows.add(new MemoryRow(i * MemoryRow.BYTES_PER_ROW, this.shadow, this.accessState));
             }
-
-            newProcessor.addCycleListener(this);
-            newProcessor.getMemory().addAccessListener(this);
         } else {
             this.shadow = new byte[0];
             this.accessState = new Access[0];
         }
     }
 
-    @Override
-    public void memoryAccessed(final MemoryAccess access) {
-        // Events may originate from the CPU's virtual thread.
-        this.uiExecutor.execute(() -> updateMemoryAccess(access));
-    }
-
-    private void updateMemoryAccess(final MemoryAccess access) {
+    void updateMemoryAccess(final MemoryAccessListener.MemoryAccess access) {
         final var addr = access.address();
         final var bytes = access.value();
         final var type = access.type();
@@ -153,18 +156,18 @@ public final class MemoryViewModel implements CycleListener, MemoryAccessListene
         signalRefresh();
     }
 
-    @Override
-    public void onCycle(final CycleListener.Cycle cycle) {
+    // Called by the thread that runs the processor
+    private void cycleChanged(final CycleListener.Cycle cycle, final ProcessorUpdates updates) {
         // Fires before any stage runs — queue the clear so it arrives on the FX
         // thread before this cycle's access-highlight events.
         if (cycle.state() == CycleListener.CycleState.START) {
-            this.uiExecutor.execute(this::clearMemoryAccess);
+            updates.execute(this::clearMemoryAccess);
         }
     }
 
     /// Clears all per-byte access highlights without changing the shadow data.
     /// Called before each simulation cycle to reset the previous cycle's highlights.
-    void clearMemoryAccess() {
+    private void clearMemoryAccess() {
         Arrays.fill(this.accessState, null);
         signalRefresh();
     }

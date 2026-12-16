@@ -5,7 +5,7 @@ JavaFX 27. Features, source file syntax and examples: `README.md`.
 
 ## Build
 
-- Maven Wrapper (Maven 3.10.2). Maven runs on JDK 27 (`JAVA_HOME`); compiling, tests, `exec:exec`,
+- Maven Wrapper. Maven runs on JDK 27 (`JAVA_HOME`); compiling, tests, `exec:exec`,
   jlink and jpackage use the JDK 27 toolchain from `~/.m2/toolchains.xml`.
 - `mvnw verify`: compiles with `-Xlint:all -Werror`, runs Checkstyle (`config/checkstyle/checkstyle.xml`,
   also on test code), all tests, and javadoc with doclint on the main code (every public and
@@ -35,7 +35,8 @@ JavaFX 27. Features, source file syntax and examples: `README.md`.
 - Architecture and the DLX processor (instruction set, register conventions, pipeline) are
   described in `README.md` and in the Javadoc of `name.ulbricht.dlx.simulator`.
 - Expose properties via `.getReadOnlyProperty()`, never the raw wrapper.
-- Store `Subscription` objects in fields and unsubscribe in `dispose()`.
+- Store a `Subscription` to an object that lives longer than its observer in a field and unsubscribe
+  in `dispose()`.
 - Use records for immutable value types; validate with `requireNonNull` in compact constructors.
 - No wildcard imports.
 - Follow MVVM: View (public API + `load()` factory) -> Controller (`@FXML`) -> ViewModel (logic +

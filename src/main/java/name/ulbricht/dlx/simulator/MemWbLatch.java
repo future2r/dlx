@@ -19,8 +19,8 @@ import static java.util.Objects.requireNonNull;
 ///
 /// ## Forwarding source
 /// The [Forwarding] unit uses this latch as the *MEM/WB forwarding path* to
-/// supply a result to the instruction currently in EX, one cycle before WB would
-/// write it to the register file. When `ctrl.memToReg()` is `true` the
+/// supply a result to the instruction currently in EX, which has read the register
+/// file before WB writes the result to it. When `ctrl.memToReg()` is `true` the
 /// forwarding unit uses `memData`; otherwise it uses `aluResult`.
 ///
 /// @param ctrl      the control signals governing the WB stage

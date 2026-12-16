@@ -8,7 +8,7 @@
     -fx-font-size: 12px;
 }
 
-/* Right-align the address and byte value cells */
+/* Center the address and byte value cells */
 .hex-address-cell,
 .memory-byte-cell {
     -fx-alignment: CENTER;

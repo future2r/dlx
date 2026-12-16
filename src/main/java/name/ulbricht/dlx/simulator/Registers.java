@@ -71,6 +71,15 @@ final class Registers {
         }
     }
 
+    /// Sets all registers to zero. Listeners are notified about the changed ones only.
+    void clear() {
+        for (var i = 0; i < this.regs.length; i++) {
+            if (this.regs[i] != 0) {
+                write(i, 0);
+            }
+        }
+    }
+
     /// {@return the number of registers in this bank}
     int size() {
         return this.regs.length;
@@ -102,7 +111,7 @@ final class Registers {
 
     private void notifyAccessListeners(final Access access, final int index, final int value) {
         final List<RegisterAccessListener> currentListeners;
-        synchronized (this.accessListeners) {
+        synchronized (this) {
             if (this.accessListeners.isEmpty()) {
                 return;
             }

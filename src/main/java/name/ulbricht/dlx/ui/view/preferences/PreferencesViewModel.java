@@ -67,13 +67,6 @@ public final class PreferencesViewModel {
         return this.selectedProcessorSpeed.get();
     }
 
-    /// Sets the selected processor speed.
-    ///
-    /// @param processorSpeed the processor speed to select
-    public void setSelectedProcessorSpeed(final ProcessorSpeed processorSpeed) {
-        this.selectedProcessorSpeed.set(processorSpeed);
-    }
-
     /// {@return a read-only property for the available memory sizes}
     public ReadOnlyListProperty<MemorySize> memorySizesProperty() {
         return this.memorySizes.getReadOnlyProperty();
@@ -92,13 +85,6 @@ public final class PreferencesViewModel {
     /// {@return the currently selected memory size}
     public MemorySize getSelectedMemorySize() {
         return this.selectedMemorySize.get();
-    }
-
-    /// Sets the selected memory size.
-    ///
-    /// @param memorySize the memory size to select
-    public void setSelectedMemorySize(final MemorySize memorySize) {
-        this.selectedMemorySize.set(memorySize);
     }
 
     /// {@return a read-only property for the available themes}
@@ -121,13 +107,6 @@ public final class PreferencesViewModel {
         return this.selectedTheme.get();
     }
 
-    /// Sets the selected theme.
-    ///
-    /// @param theme the theme to select
-    public void setSelectedTheme(final Theme theme) {
-        this.selectedTheme.set(theme);
-    }
-
     /// {@return a read-only property for the available log levels}
     public ReadOnlyListProperty<System.Logger.Level> logLevelsProperty() {
         return this.logLevels.getReadOnlyProperty();
@@ -146,13 +125,6 @@ public final class PreferencesViewModel {
     /// {@return the currently selected log level}
     public System.Logger.Level getSelectedLogLevel() {
         return this.selectedLogLevel.get();
-    }
-
-    /// Sets the selected log level.
-    ///
-    /// @param logLevel the log level to select
-    public void setSelectedLogLevel(final System.Logger.Level logLevel) {
-        this.selectedLogLevel.set(logLevel);
     }
 
     void restoreDefaults() {

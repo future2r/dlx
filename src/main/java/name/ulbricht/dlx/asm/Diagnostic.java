@@ -25,23 +25,11 @@ public record Diagnostic(Stage stage, Severity severity, UUID sourceId, TextPosi
     /// The severity level of a diagnostic.
     public enum Severity {
 
-        /// Diagnostic produced for informational purposes, not indicating any problem.
-        INFO,
-
-        /// Diagnostic produced for a potential issue that may not necessarily be a problem.
+        /// Diagnostic produced for a potential issue that does not prevent compilation.
         WARNING,
 
         /// Diagnostic produced for an error that prevents successful compilation.
-        ERROR;
-
-        /// {@return the corresponding log level for this severity}
-        public System.Logger.Level toLogLevel() {
-            return switch (this) {
-                case INFO -> System.Logger.Level.INFO;
-                case WARNING -> System.Logger.Level.WARNING;
-                case ERROR -> System.Logger.Level.ERROR;
-            };
-        }
+        ERROR
     }
 
     /// The stage of the compilation process where the diagnostic was produced.

@@ -1,9 +1,6 @@
 package name.ulbricht.dlx.ui.view.reference;
 
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import name.ulbricht.dlx.asm.Instruction;
 
@@ -58,23 +55,5 @@ public enum InstructionCategory {
     /// {@return the instructions belonging to this category}
     public List<Instruction> instructions() {
         return this.instructions;
-    }
-
-    /// Reverse lookup from instruction to its category, built once.
-    private static final Map<Instruction, InstructionCategory> BY_INSTRUCTION =
-            Stream.of(values())
-                    .flatMap(cat -> cat.instructions().stream().map(instr -> Map.entry(instr, cat)))
-                    .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
-
-    /// {@return the category that contains the given instruction}
-    ///
-    /// @param instruction the instruction to look up
-    /// @throws IllegalArgumentException if the instruction is not in any category
-    public static InstructionCategory categoryOf(final Instruction instruction) {
-        final var category = BY_INSTRUCTION.get(instruction);
-        if (category == null) {
-            throw new IllegalArgumentException("No category for instruction: " + instruction);
-        }
-        return category;
     }
 }

@@ -2,11 +2,12 @@ package name.ulbricht.dlx.asm.parser;
 
 import static java.util.Objects.requireNonNull;
 
-/// An immediate operand whose value is the address of a data label.
+/// An immediate operand whose value is the address of a label.
 ///
 /// Used by instructions that load an address into a register, e.g.
-/// `addi r1, r0, str` or `lhi r1, str`.
-/// The label is resolved to a concrete address by the compiler.
+/// `addi r1, r0, str` or the pair `lhi r1, str` and `ori r1, r1, str`.
+/// The label is resolved to a concrete address by the compiler: `lhi` gets the
+/// upper 16 bits, all other instructions the lower 16 bits.
 ///
 /// @param name the referenced label name, lowercase
 public record LabelImmediateOperand(String name) implements Operand {

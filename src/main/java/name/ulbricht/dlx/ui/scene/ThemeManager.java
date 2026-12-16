@@ -1,7 +1,6 @@
 package name.ulbricht.dlx.ui.scene;
 
 import javafx.application.ColorScheme;
-import javafx.application.Platform;
 import javafx.scene.Scene;
 
 /// Manages application themes and applies them to scenes.
@@ -15,30 +14,34 @@ public final class ThemeManager {
         return ThemeManager.class.getResource(cssRoot + cssName).toExternalForm();
     }
 
-    /// Applies the specified theme to the given scene.
+    /// Applies the specified theme to the given scene. With [Theme#AUTO], the color
+    /// scheme of the scene follows the system from now on.
     ///
     /// @param scene The scene to apply the theme to.
     /// @param theme The theme to apply.
     public static void applyTheme(final Scene scene, final Theme theme) {
-
-        // Set the stage preferences
         scene.getPreferences().setColorScheme(
             switch (theme) {
-                case AUTO -> Platform.getPreferences().getColorScheme();
+                case AUTO -> null; // the value of the platform
                 case LIGHT -> ColorScheme.LIGHT;
                 case DARK -> ColorScheme.DARK;
             });
+        applyStylesheet(scene);
+    }
+
+    /// Applies the stylesheet for the current color scheme of the scene. Must be called
+    /// whenever the color scheme changes.
+    ///
+    /// @param scene The scene to apply the stylesheet to.
+    public static void applyStylesheet(final Scene scene) {
 
         // Remove all theme stylesheets
         scene.getStylesheets().removeAll(LIGHT_STYLESHEET, DARK_STYLESHEET);
 
         // Find the correct theme stylesheet
-        final var themeStylesheet = switch (theme) {
-            case AUTO ->
-                scene.getPreferences().getColorScheme() == ColorScheme.DARK ? DARK_STYLESHEET : LIGHT_STYLESHEET;
-            case LIGHT -> LIGHT_STYLESHEET;
-            case DARK -> DARK_STYLESHEET;
-        };
+        final var themeStylesheet = scene.getPreferences().getColorScheme() == ColorScheme.DARK
+                ? DARK_STYLESHEET
+                : LIGHT_STYLESHEET;
 
         // Add the theme stylesheet as the first one
         scene.getStylesheets().addFirst(themeStylesheet);

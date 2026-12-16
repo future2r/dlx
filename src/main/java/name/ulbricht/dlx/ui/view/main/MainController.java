@@ -3,9 +3,9 @@ package name.ulbricht.dlx.ui.view.main;
 import java.io.File;
 import java.io.IOException;
 import java.lang.module.ModuleDescriptor.Version;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +66,6 @@ import name.ulbricht.dlx.ui.view.registers.RegistersView;
 import name.ulbricht.dlx.ui.workspace.OpenBuffers;
 
 /// Controller for the main application view.
-@SuppressWarnings("checkstyle:MethodCount")
 public final class MainController {
 
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
@@ -107,8 +106,10 @@ public final class MainController {
     private Label editPositionLabel;
 
     private Window window;
+    private Subscription colorSchemeSubscription = Subscription.EMPTY;
 
     private final ReadOnlyBooleanWrapper canSave = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper canSaveAs = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canCut = new ReadOnlyBooleanWrapper();
@@ -145,7 +146,7 @@ public final class MainController {
     @FXML
     private void initialize() {
         configureFileChoosers();
-        configureOpenRecentMenu();
+        updateOpenRecentMenu();
 
         // Prevent closing the last tab
         this.primarySideBarTabPane.getTabs().subscribe(() -> toggleTabClosingPolicy(this.primarySideBarTabPane));
@@ -167,6 +168,8 @@ public final class MainController {
         configureBuildActions();
         configureProcessorActions();
         configureStatusBar();
+        this.runService.setOnFailed(_ -> Alerts.error(this.window, Messages.getString("main.run.error")
+                .formatted(this.runService.getException().getMessage())).showAndWait());
 
         openDefaultViews();
     }
@@ -206,10 +209,6 @@ public final class MainController {
                 extensions.stream().map(ext -> "*" + ext).toList());
     }
 
-    private void configureOpenRecentMenu() {
-        updateOpenRecentMenu();
-    }
-
     private void updateOpenRecentMenu() {
         final var files = this.userPreferences.getRecentFiles();
         this.openRecentMenu.setDisable(files.isEmpty());
@@ -220,6 +219,8 @@ public final class MainController {
                 files.stream()
                         .map(file -> {
                             final var item = new MenuItem(file.toString());
+                            // An underscore is part of the file name
+                            item.setMnemonicParsing(false);
                             item.setUserData(file);
                             item.setOnAction(this::handleOpenRecent);
                             return item;
@@ -287,6 +288,8 @@ public final class MainController {
 
         // Apply the current theme
         themeUpdated(this.userPreferences.getTheme());
+        this.colorSchemeSubscription = this.window.getScene().getPreferences().colorSchemeProperty()
+                .subscribe(this::colorSchemeChanged);
 
         // Open a new editor and focus it
         Platform.runLater(() -> {
@@ -296,10 +299,13 @@ public final class MainController {
     }
 
     private void themeUpdated(final Theme theme) {
-        Platform.runLater(() -> {
-            ThemeManager.applyTheme(this.window.getScene(), theme);
-            getAllEditorViews().forEach(EditorView::refreshSyntaxHighlighting);
-        });
+        ThemeManager.applyTheme(this.window.getScene(), theme);
+    }
+
+    /// Called for a new theme and, with the automatic theme, for a change of the system.
+    private void colorSchemeChanged() {
+        ThemeManager.applyStylesheet(this.window.getScene());
+        getAllEditorViews().forEach(EditorView::refreshSyntaxHighlighting);
     }
 
     /// Handles the window close request event.
@@ -312,6 +318,7 @@ public final class MainController {
     }
 
     void windowHiding(final WindowEvent event) {
+        this.colorSchemeSubscription.unsubscribe();
         if (event.getSource() instanceof final Stage stage) {
             this.userPreferences.putStageState(MainView.STAGE_ID, Stages.getStageState(stage));
         }
@@ -339,6 +346,17 @@ public final class MainController {
     /// {@return whether the active editor can be saved}
     public boolean isCanSave() {
         return this.canSave.get();
+    }
+
+    /// {@return a read-only property indicating whether the active editor can
+    /// be saved under another name}
+    public ReadOnlyBooleanProperty canSaveAsProperty() {
+        return this.canSaveAs.getReadOnlyProperty();
+    }
+
+    /// {@return whether the active editor can be saved under another name}
+    public boolean isCanSaveAs() {
+        return this.canSaveAs.get();
     }
 
     /// {@return a read-only property indicating whether undo is available}
@@ -551,12 +569,12 @@ public final class MainController {
 
     @FXML
     private void handleShowLog() {
-        showView(LogView.class, this::createLogView);
+        showView(LogView.class, LogView::load);
     }
 
     @FXML
     private void handleShowConsole() {
-        showView(ConsoleView.class, this::createConsoleView);
+        showView(ConsoleView.class, ConsoleView::load);
     }
 
     @FXML
@@ -633,12 +651,12 @@ public final class MainController {
         showView(RegistersView.class, this::createRegistersView);
         showView(MemoryView.class, this::createMemoryView);
         showView(ProblemsView.class, this::createProblemsView);
-        showView(LogView.class, this::createLogView);
-        showView(ConsoleView.class, this::createConsoleView);
+        showView(LogView.class, LogView::load);
+        showView(ConsoleView.class, ConsoleView::load);
     }
 
     private OutlineView createOutlineView() {
-        final var view = OutlineView.load(this.activeEditorView);
+        final var view = OutlineView.load(this.activeEditorView.getReadOnlyProperty());
         view.setOnTextPosition(this::showTextPosition);
         return view;
     }
@@ -650,28 +668,15 @@ public final class MainController {
     }
 
     private RegistersView createRegistersView() {
-        final var view = RegistersView.load(this.viewModel.processorProperty());
-        return view;
+        return RegistersView.load(this.viewModel.processorProperty());
     }
 
     private MemoryView createMemoryView() {
-        final var view = MemoryView.load(this.viewModel.processorProperty());
-        return view;
+        return MemoryView.load(this.viewModel.processorProperty());
     }
 
     private PipelineView createPipelineView() {
-        final var view = PipelineView.load(this.viewModel.processorProperty());
-        return view;
-    }
-
-    private LogView createLogView() {
-        final var view = LogView.load();
-        return view;
-    }
-
-    private ConsoleView createConsoleView() {
-        final var view = ConsoleView.load();
-        return view;
+        return PipelineView.load(this.viewModel.processorProperty());
     }
 
     private void showView(final Class<? extends View<?, ?>> viewClass,
@@ -735,7 +740,9 @@ public final class MainController {
                 addEditorTab(EditorView.load(file, this.openBuffers));
                 this.userPreferences.addRecentFile(file);
             } catch (final IOException ex) {
-                this.userPreferences.removeRecentFile(file);
+                if (Files.notExists(file)) {
+                    this.userPreferences.removeRecentFile(file);
+                }
                 Alerts.error(this.window, Messages.getString("main.open.error").formatted(ex.getMessage()))
                         .showAndWait();
             }
@@ -743,10 +750,13 @@ public final class MainController {
     }
 
     private Optional<Tab> findEditorTab(final Path file) {
+        final var canonical = SourceFile.canonicalPath(file);
         return this.editorsTabPane.getTabs().stream()
                 .filter(tab -> getEditorView(tab)
-                        .map(view -> Boolean.valueOf(file.equals(view.getViewModel().getFile())))
-                        .orElse(Boolean.FALSE).booleanValue())
+                        .flatMap(view -> view.getViewModel().path())
+                        .map(SourceFile::canonicalPath)
+                        .filter(canonical::equals)
+                        .isPresent())
                 .findFirst();
     }
 
@@ -758,6 +768,7 @@ public final class MainController {
                 event.consume();
             }
         });
+        tab.setOnClosed(_ -> editorView.dispose());
 
         this.editorsTabPane.getTabs().add(tab);
         this.editorsTabPane.getSelectionModel().select(tab);
@@ -786,6 +797,7 @@ public final class MainController {
     private void updateCanSaveBinding(final EditorView newEditorView) {
         this.canSave.unbind();
         this.canSave.set(false);
+        this.canSaveAs.set(newEditorView != null);
         if (newEditorView != null) {
             this.canSave.bind(newEditorView.getViewModel().dirtyProperty());
         }
@@ -844,12 +856,6 @@ public final class MainController {
 
     private void showTextPosition(final TextPositionEvent event) {
         final var sourceId = event.getSourceId();
-        if (sourceId == null) {
-            getActiveEditorView().ifPresent(
-                    editorView -> editorView.showEditPosition(event.getTextPosition()));
-            return;
-        }
-
         final var existingTab = findEditorTabBySourceId(sourceId);
         if (existingTab.isPresent()) {
             this.editorsTabPane.getSelectionModel().select(existingTab.get());
@@ -861,14 +867,11 @@ public final class MainController {
         // No open tab carries this sourceId directly. If it corresponds to a
         // virtual origin (a file included from a master), open or focus that
         // file's tab and navigate to the same position.
-        findVirtualOriginPath(sourceId).ifPresentOrElse(
-                path -> {
-                    openEditor(path);
-                    getActiveEditorView().ifPresent(
-                            editorView -> editorView.showEditPosition(event.getTextPosition()));
-                },
-                () -> getActiveEditorView().ifPresent(
-                        editorView -> editorView.showEditPosition(event.getTextPosition())));
+        findVirtualOriginPath(sourceId).ifPresent(path -> {
+            openEditor(path);
+            findEditorTab(path).flatMap(MainController::getEditorView).ifPresent(
+                    editorView -> editorView.showEditPosition(event.getTextPosition()));
+        });
     }
 
     private Optional<Path> findVirtualOriginPath(final UUID sourceId) {
@@ -921,8 +924,7 @@ public final class MainController {
         }
         this.openBuffers.add(editor);
         // Rebuild whenever an editor's include list changes (relink) or its
-        // file path changes (Save As) — both affect whether an IncludedFileOrigin
-        // should be suppressed in favour of a standalone tab for the same path.
+        // file path changes (Save As): the problems are grouped by file.
         final var includedSubscription = editor.includedOriginsProperty().subscribe(this::rebuildSourceOrigins);
         final var fileSubscription = editor.fileProperty().subscribe(this::rebuildSourceOrigins);
         this.includedOriginsSubscriptions.put(editor, includedSubscription.and(fileSubscription));
@@ -939,45 +941,15 @@ public final class MainController {
         rebuildSourceOrigins();
     }
 
-    /// Rebuilds [#sourceOrigins] from every attached editor's current state
-    /// (the editor itself followed by its included origins). Called on every
-    /// editor attach/detach and whenever any editor's includedOrigins list
-    /// invalidates.
-    ///
-    /// If the same file is open as a standalone tab AND referenced from a
-    /// master as an included file, the master's virtual origin for that file
-    /// is suppressed — the standalone tab is the authoritative origin since
-    /// the user is actively editing it. Diagnostics are identical anyway: the
-    /// linker reads the live buffer through [#openBuffers].
+    /// Rebuilds [#sourceOrigins] from every attached editor's current state: first
+    /// the editors, then the files they include. Called on every editor attach/detach
+    /// and whenever any editor's file or includedOrigins list invalidates. The problems
+    /// view combines the origins of the same file.
     private void rebuildSourceOrigins() {
-        final var coveredByStandalone = new HashSet<Path>();
-        for (final var editor : this.includedOriginsSubscriptions.keySet()) {
-            final var file = editor.getFile();
-            if (file != null) {
-                coveredByStandalone.add(canonicalOrNormalized(file));
-            }
-        }
-
-        final var snapshot = new ArrayList<SourceOrigin>();
-        for (final var editor : this.includedOriginsSubscriptions.keySet()) {
-            snapshot.add(editor);
-            for (final var included : editor.includedOriginsProperty().get()) {
-                final var path = included.path().map(MainController::canonicalOrNormalized);
-                if (path.filter(coveredByStandalone::contains).isPresent()) {
-                    continue;
-                }
-                snapshot.add(included);
-            }
-        }
+        final var editors = this.includedOriginsSubscriptions.keySet();
+        final var snapshot = new ArrayList<SourceOrigin>(editors);
+        editors.forEach(editor -> snapshot.addAll(editor.includedOriginsProperty().get()));
         this.sourceOrigins.setAll(snapshot);
-    }
-
-    private static Path canonicalOrNormalized(final Path path) {
-        try {
-            return path.toRealPath();
-        } catch (IOException _) {
-            return path.toAbsolutePath().normalize();
-        }
     }
 
     /// Checks if the editor is dirty and, if so, asks the user whether to save.
@@ -1017,11 +989,24 @@ public final class MainController {
     /// @return `true` if the file was saved, `false` if the user cancelled or an
     ///         error occurred
     private boolean saveEditorAs(final EditorView editor) {
-        final var chosen = chooseSaveFile();
-        if (chosen.isEmpty()) {
+        return chooseSaveFile().map(file -> Boolean.valueOf(saveEditorAs(editor, file))).orElse(Boolean.FALSE)
+                .booleanValue();
+    }
+
+    /// Saves the editor to the given file unless another editor has this file open:
+    /// saving that editor later would overwrite the file with its older text.
+    ///
+    /// @return `true` if the file was saved
+    boolean saveEditorAs(final EditorView editor, final Path file) {
+        if (findEditorTab(file).flatMap(MainController::getEditorView).filter(other -> other != editor).isPresent()) {
+            Alerts.error(this.window, Messages.getString("main.save.alreadyOpen").formatted(file)).showAndWait();
             return false;
         }
-        return saveEditorToFile(editor, chosen.get());
+        if (!saveEditorToFile(editor, file)) {
+            return false;
+        }
+        this.userPreferences.addRecentFile(file);
+        return true;
     }
 
     private boolean saveEditorToFile(final EditorView editor, final Path file) {
@@ -1065,7 +1050,9 @@ public final class MainController {
 
     private void load(final CompiledProgram program) {
         this.runService.reset();
-        this.viewModel.loadProgram(program);
+        if (!this.viewModel.loadProgram(program)) {
+            Alerts.error(this.window, Messages.getString("main.load.error")).showAndWait();
+        }
     }
 
     private void run(final boolean debug) {

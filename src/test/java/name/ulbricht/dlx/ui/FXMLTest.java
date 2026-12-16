@@ -24,18 +24,18 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-@SuppressWarnings({ "static-method", "checkstyle:AbbreviationAsWordInName" })
+@SuppressWarnings("static-method")
 @DisplayName("FXML validation")
 final class FXMLTest {
 
-    //// Represents the content of an XML file.
+    /// Represents the content of an XML file.
     ///
-    /// @param imports a set with all imports
+    /// @param file    the parsed file
+    /// @param imports a list with all imports
     /// @param classes a set with all found class names
     record FileContent(Path file, List<String> imports, Set<String> classes) {
 
         /// Creates the record and validates the components.
-
         public FileContent {
             requireNonNull(file);
             requireNonNull(imports);

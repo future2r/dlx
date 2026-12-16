@@ -15,9 +15,10 @@ import static java.util.Objects.requireNonNull;
 /// 4. Packages everything into an [IdExLatch] latch for the EX stage.
 ///
 /// ## Register read timing
-/// Register reads use the state of the register file at the **start** of the
-/// current cycle - before the WB stage has written its result. Any remaining RAW
-/// hazards are handled transparently by the [Forwarding] unit in the EX stage.
+/// WB writes the register file in the first half of a cycle and ID reads it in
+/// the second half, so a read already sees the value written back in the same
+/// cycle. The RAW hazards that remain (the producer is still in EX or MEM) are
+/// handled transparently by the [Forwarding] unit in the EX stage.
 /// The only case that cannot be forwarded - a load immediately followed by a
 /// dependent instruction - is caught by [HazardDetectionUnit] and causes a stall
 /// *before* ID runs for the dependent instruction.
@@ -47,7 +48,7 @@ final class InstructionDecodeStage {
         requireNonNull(ifId, "ifId must not be null");
         requireNonNull(regs, "regs must not be null");
 
-        // An all-zero word is the NOP encoding (SLL R0, R0, 0).
+        // An all-zero word is the NOP encoding.
         // Return a bubble immediately to avoid an unnecessary decode round-trip.
         if (ifId.instructionWord() == 0) {
             return IdExLatch.BUBBLE;
@@ -83,13 +84,14 @@ final class InstructionDecodeStage {
                     case ANDI, ORI, XORI -> i.immediate() & 0xFFFF;
                     default -> i.immediate();
                 };
-                final var rs1Val = regs.read(i.rs1());
+                // Only real source registers are read, as reads are reported to listeners.
+                final var rs1Val = readsRs1(i.opcode()) ? regs.read(i.rs1()) : 0;
 
                 // For stores the 'rd' field of the instruction word holds the
                 // data-source register index (not a destination). We map it to
                 // rs2 so the forwarding unit sees it correctly.
-                final var rs2Idx = isStore(i.opcode()) ? i.rd() : 0;
-                final var rs2Val = regs.read(rs2Idx);
+                final var rs2Idx = OperationCode.isStore(i.opcode().code()) ? i.rd() : 0;
+                final var rs2Val = OperationCode.isStore(i.opcode().code()) ? regs.read(rs2Idx) : 0;
 
                 // Determine the write-back destination register.
                 final var rdIdx = destinationReg(i, ctrl);
@@ -117,15 +119,10 @@ final class InstructionDecodeStage {
     // Private helpers
     // -------------------------------------------------------------------------
 
-    /// Returns `true` for the three store opcodes (`SB`, `SH`, `SW`).
-    ///
-    /// Used to decide whether the I-format `rd` field is a data-source register
-    /// (stores) or a destination register (everything else).
-    ///
-    /// @param op the opcode of the I-format instruction
-    /// @return `true` if the instruction is a store
-    private static boolean isStore(final OperationCode op) {
-        return op == OperationCode.SB || op == OperationCode.SH || op == OperationCode.SW;
+    /// {@return whether the I-format instruction has a source register in `rs1`} `LHI`
+    /// and `TRAP` only use their immediate.
+    private static boolean readsRs1(final OperationCode opcode) {
+        return opcode != OperationCode.LHI && opcode != OperationCode.TRAP;
     }
 
     /// Resolves the destination register index for an I-format instruction.

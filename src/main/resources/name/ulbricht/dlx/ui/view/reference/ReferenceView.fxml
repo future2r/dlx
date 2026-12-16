@@ -9,7 +9,7 @@
 <?import name.ulbricht.dlx.ui.view.reference.ReferenceView?>
 <?import name.ulbricht.dlx.ui.view.reference.ReferenceViewModel?>
 
-<VBox xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
+<VBox xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
     fx:id="referenceRoot" fx:controller="name.ulbricht.dlx.ui.view.reference.ReferenceController">
 
     <stylesheets>

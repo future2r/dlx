@@ -2,6 +2,8 @@ package name.ulbricht.dlx.ui.view.reference;
 
 import static java.util.Objects.requireNonNull;
 
+import java.util.Locale;
+
 import name.ulbricht.dlx.asm.Directive;
 import name.ulbricht.dlx.asm.Instruction;
 import name.ulbricht.dlx.ui.i18n.Messages;
@@ -44,7 +46,7 @@ sealed interface ReferenceItem {
         @Override
         public String label() {
             return Messages.getString("reference.instruction.category."
-                    + this.category.name().toLowerCase());
+                    + this.category.name().toLowerCase(Locale.ROOT));
         }
     }
 
@@ -61,7 +63,7 @@ sealed interface ReferenceItem {
         @Override
         public String label() {
             return Messages.getString("reference.directive.category."
-                    + this.category.name().toLowerCase());
+                    + this.category.name().toLowerCase(Locale.ROOT));
         }
     }
 

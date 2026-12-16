@@ -11,10 +11,10 @@ package name.ulbricht.dlx.util;
 ///
 /// @param line   0-based source line index
 /// @param column 0-based character offset within the line
-/// @param length 0-based length of the text span (0 = point position)
+/// @param length length of the text span (0 = point position)
 public record TextPosition(int line, int column, int length) {
 
-    /// Validates that line and column are non-negative.
+    /// Creates a point position, which has the length `0`.
     ///
     /// @param line   0-based source line index
     /// @param column 0-based character offset within the line
@@ -22,7 +22,7 @@ public record TextPosition(int line, int column, int length) {
         this(line, column, 0);
     }
 
-    /// Validates that line and column are non-negative.
+    /// Validates that line, column and length are non-negative.
     public TextPosition {
         if (line < 0) {
             throw new IllegalArgumentException("line must be >= 0, got: " + line);

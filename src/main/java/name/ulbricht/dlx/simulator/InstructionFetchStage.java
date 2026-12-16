@@ -22,6 +22,14 @@ import static java.util.Objects.requireNonNull;
 ///   instruction.
 /// - A **load-use stall** is active: the CPU holds the existing IF/ID latch
 ///   value unchanged (the same instruction is re-presented to ID next cycle).
+/// - A **trap** is in EX: the CPU flushes the latch until the trap has left EX.
+///
+/// ## Fetching past the end of the memory
+/// The stage fetches ahead of a jump, branch or trap that has not yet been executed:
+/// one word before a jump leaves EX, and another one while a trap is completed. If
+/// that instruction is the last word of the memory, there is nothing to fetch and a
+/// bubble is returned. Only a program that really runs past the end fetches again
+/// after that and fails.
 final class InstructionFetchStage {
 
     /// Private constructor - this class is not instantiable.
@@ -31,16 +39,20 @@ final class InstructionFetchStage {
     /// Fetches the instruction at `pc` and returns the new IF/ID latch value.
     ///
     /// The method reads exactly four bytes (one word) from `memory` starting at `pc`
-    /// using big-endian byte order. No bounds checking beyond what
-    /// [Memory#loadWord][name.ulbricht.dlx.simulator.Memory#loadWord(int)] performs.
+    /// using big-endian byte order.
     ///
     /// @param pc     the byte address of the instruction to fetch; must be
     ///               word-aligned (multiple of 4)
     /// @param memory the simulated memory to read from
-    /// @return a new [IfIdLatch] containing `pc` and the fetched instruction word
-    /// @throws IllegalArgumentException if `pc` is outside the memory bounds
+    /// @return a new [IfIdLatch] containing `pc` and the fetched instruction word,
+    ///         or [IfIdLatch#BUBBLE] if `pc` is one of the two words behind the memory
+    /// @throws IllegalArgumentException if `pc` is any other address outside the memory or is
+    ///                                  not word-aligned
     static IfIdLatch execute(final int pc, final Memory memory) {
         requireNonNull(memory, "memory must not be null");
+        if (pc == memory.size() || pc == memory.size() + 4) {
+            return IfIdLatch.BUBBLE;
+        }
         // Read the 32-bit instruction word at the current PC address.
         final var word = memory.loadWord(pc);
         // Bundle the PC and the word into the latch for the ID stage.

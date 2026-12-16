@@ -8,7 +8,7 @@ import javafx.scene.Parent;
 import javafx.scene.control.TableView;
 import name.ulbricht.dlx.simulator.CPU;
 
-/// Controller for the internals view.
+/// Controller for the registers view.
 public final class RegistersController {
 
     private final ObservableValue<CPU> activeProcessor;
@@ -46,5 +46,7 @@ public final class RegistersController {
 
     void dispose() {
         this.viewModel.processorProperty().unbind();
+        // Removes the listeners from the processor
+        this.viewModel.processorProperty().set(null);
     }
 }

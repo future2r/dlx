@@ -2,8 +2,9 @@ package name.ulbricht.dlx.simulator;
 
 /// Formats a raw 32-bit instruction word into a human-readable assembly string.
 ///
-/// This is the inverse of the assembler: it takes a machine word and produces a
-/// mnemonic with operands, e.g. `"ADD R1, R2, R3"` or `"LW R5, 8(R2)"`.
+/// This is the counterpart of the assembler: it takes a machine word and produces a
+/// mnemonic with operands, e.g. `"ADD R1, R2, R3"` or `"LW R5, 8(R2)"`. Immediates are marked with
+/// `#`, which is not part of the source file syntax.
 ///
 /// The formatter is stateless — all behaviour lives in the single static method
 /// [#format(int)].
@@ -66,8 +67,11 @@ public final class InstructionFormatter {
             case LHI -> "%s R%d, #0x%04X".formatted(mnemonic,
                     Integer.valueOf(i.rd()), Integer.valueOf(imm & 0xFFFF));
             // Trap: TRAP #imm
-            case TRAP -> "TRAP #0x%02X".formatted(Integer.valueOf(imm & 0xFF));
-            // Arithmetic/logic/shift/set immediate: ADDI R1, R2, #imm
+            case TRAP -> "TRAP #0x%02X".formatted(Integer.valueOf(imm & 0xFFFF));
+            // Logic immediate, zero-extended: ANDI R1, R2, #imm
+            case ANDI, ORI, XORI -> "%s R%d, R%d, #%d".formatted(mnemonic,
+                    Integer.valueOf(i.rd()), Integer.valueOf(i.rs1()), Integer.valueOf(imm & 0xFFFF));
+            // Arithmetic/shift/set immediate: ADDI R1, R2, #imm
             default -> "%s R%d, R%d, #%d".formatted(mnemonic,
                     Integer.valueOf(i.rd()), Integer.valueOf(i.rs1()), Integer.valueOf(imm));
         };

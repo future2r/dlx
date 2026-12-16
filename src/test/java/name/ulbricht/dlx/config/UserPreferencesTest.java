@@ -5,12 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.prefs.Preferences;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+
+import name.ulbricht.dlx.ui.scene.Theme;
 
 @DisplayName("User preferences")
 final class UserPreferencesTest {
@@ -27,12 +31,11 @@ final class UserPreferencesTest {
     @DisplayName("getStageState returns default normal state when nothing saved")
     void stageStateDefaultByDefault() {
         final var result = this.prefs.getStageState("main");
-        assertTrue(result.isPresent());
-        assertFalse(result.get().maximized());
-        assertEquals(StageState.UNDEFINED, result.get().x());
-        assertEquals(StageState.UNDEFINED, result.get().y());
-        assertEquals(StageState.UNDEFINED, result.get().width());
-        assertEquals(StageState.UNDEFINED, result.get().height());
+        assertFalse(result.maximized());
+        assertEquals(StageState.UNDEFINED, result.x());
+        assertEquals(StageState.UNDEFINED, result.y());
+        assertEquals(StageState.UNDEFINED, result.width());
+        assertEquals(StageState.UNDEFINED, result.height());
     }
 
     @Test
@@ -42,9 +45,8 @@ final class UserPreferencesTest {
         this.prefs.putStageState("main", expected);
 
         final var restored = this.prefs.getStageState("main");
-        assertTrue(restored.isPresent());
-        assertEquals(expected, restored.get());
-        assertFalse(restored.get().maximized());
+        assertEquals(expected, restored);
+        assertFalse(restored.maximized());
     }
 
     @Test
@@ -53,12 +55,11 @@ final class UserPreferencesTest {
         this.prefs.putStageState("main", StageState.ofMaximized());
 
         final var restored = this.prefs.getStageState("main");
-        assertTrue(restored.isPresent());
-        assertTrue(restored.get().maximized());
-        assertEquals(StageState.UNDEFINED, restored.get().x());
-        assertEquals(StageState.UNDEFINED, restored.get().y());
-        assertEquals(StageState.UNDEFINED, restored.get().width());
-        assertEquals(StageState.UNDEFINED, restored.get().height());
+        assertTrue(restored.maximized());
+        assertEquals(StageState.UNDEFINED, restored.x());
+        assertEquals(StageState.UNDEFINED, restored.y());
+        assertEquals(StageState.UNDEFINED, restored.width());
+        assertEquals(StageState.UNDEFINED, restored.height());
     }
 
     @Test
@@ -69,12 +70,11 @@ final class UserPreferencesTest {
         this.prefs.putStageState("main", null);
 
         final var restored = this.prefs.getStageState("main");
-        assertTrue(restored.isPresent());
-        assertFalse(restored.get().maximized());
-        assertEquals(StageState.UNDEFINED, restored.get().x());
-        assertEquals(StageState.UNDEFINED, restored.get().y());
-        assertEquals(StageState.UNDEFINED, restored.get().width());
-        assertEquals(StageState.UNDEFINED, restored.get().height());
+        assertFalse(restored.maximized());
+        assertEquals(StageState.UNDEFINED, restored.x());
+        assertEquals(StageState.UNDEFINED, restored.y());
+        assertEquals(StageState.UNDEFINED, restored.width());
+        assertEquals(StageState.UNDEFINED, restored.height());
     }
 
     @Test
@@ -89,12 +89,54 @@ final class UserPreferencesTest {
         final var restoredA = this.prefs.getStageState("main");
         final var restoredB = this.prefs.getStageState("other");
 
-        assertTrue(restoredA.isPresent());
-        assertEquals(stateA, restoredA.get());
-        assertFalse(restoredA.get().maximized());
+        assertEquals(stateA, restoredA);
+        assertFalse(restoredA.maximized());
 
-        assertTrue(restoredB.isPresent());
-        assertTrue(restoredB.get().maximized());
+        assertTrue(restoredB.maximized());
+    }
+
+    @Test
+    @DisplayName("A listener gets the new values of its preference only")
+    void listener() {
+        final var values = new ArrayList<Theme>();
+        this.prefs.<Theme>addPreferenceChangeListener(UserPreferences.THEME_PROPERTY, values::add);
+
+        this.prefs.putTheme(Theme.DARK);
+        this.prefs.putMemorySize(MemorySize.LARGE);
+        this.prefs.putTheme(Theme.LIGHT);
+
+        assertEquals(List.of(Theme.DARK, Theme.LIGHT), values);
+    }
+
+    @Test
+    @DisplayName("The stored values are available after a restart")
+    void restart() {
+        this.prefs.putTheme(Theme.DARK);
+        this.prefs.addRecentFile(Path.of("first.s"));
+        this.prefs.addRecentFile(Path.of("second.s"));
+
+        final var restarted = new UserPreferences();
+
+        assertEquals(Theme.DARK, restarted.getTheme());
+        assertEquals(this.prefs.getRecentFiles(), restarted.getRecentFiles());
+        assertEquals(2, restarted.getRecentFiles().size());
+    }
+
+    @Test
+    @DisplayName("Invalid stored values are replaced by the defaults")
+    void invalidValues() {
+        final var node = Preferences.userRoot().node("name/ulbricht/dlx");
+        node.put(UserPreferences.THEME_PROPERTY, "PINK");
+        node.put(UserPreferences.RECENT_DIRECTORY_PROPERTY, "no such folder");
+        // The entry 0 is missing
+        node.node(UserPreferences.RECENT_FILES_PROPERTY).putInt("count", 2);
+        node.node(UserPreferences.RECENT_FILES_PROPERTY).put("1", "valid.s");
+
+        final var restarted = new UserPreferences();
+
+        assertEquals(UserPreferences.DEFAULT_THEME, restarted.getTheme());
+        assertEquals(Path.of(System.getProperty("user.home")), restarted.getRecentDirectory());
+        assertEquals(List.of(Path.of("valid.s")), restarted.getRecentFiles());
     }
 
     @Nested

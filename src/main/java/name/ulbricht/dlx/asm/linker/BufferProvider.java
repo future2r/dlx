@@ -4,7 +4,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /// Resolves the live source text for an included file, allowing the linker to
-/// prefer the in-memory buffer of an open dirty editor over the on-disk
+/// prefer the in-memory buffer of an open editor over the on-disk
 /// content.
 ///
 /// Implementations live in the UI layer; the linker depends only on this
@@ -24,6 +24,6 @@ public interface BufferProvider {
     /// @param canonical the canonical (real, normalised) path of the file the
     ///                  linker is about to load
     /// @return the live buffer content, or empty if no open editor has the
-    ///         file or it has no unsaved changes
+    ///         file
     Optional<String> sourceFor(Path canonical);
 }

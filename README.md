@@ -16,8 +16,8 @@ developer's perspective:
   highlighting via the incubator rich text modules
 - **Java Module System**: a single application module with selective package opening for JavaFX
   reflection
-- **Theming**: light, dark and automatic theme switching with CSS stylesheet swapping based on
-  system preferences
+- **Theming**: light and dark theme with CSS stylesheet swapping; the automatic theme follows the
+  system preference
 - **Internationalization**: resource bundles for English and German, integrated with FXML property
   references
 - **Testing**: JUnit with parameterized tests, pipeline tests over the example programs, and
@@ -65,10 +65,11 @@ compiles and loads it and steps through twelve cycles):
 
 ## Using
 
-1. Open a DLX source file from `assets/examples`.
-2. Choose *Compile and Load*.
+1. Open a DLX source file from `assets/examples`; the packaged application contains this folder as `examples`.
+2. Choose *Compile and Load*. All registers are set to zero and the console is cleared.
 3. Choose *Run*.
-4. Watch the pipeline, registers and memory change.
+4. Watch the pipeline, registers and memory change. The console keeps the latest output, at most 100,000
+   characters.
 
 ## Source file syntax
 
@@ -76,8 +77,18 @@ A DLX source file is a stream of lines containing labels, instructions, comments
 directives:
 
 - **Segments**: `.data` and `.text` switch between data and code sections.
+- **Labels**: `name:` in front of an instruction or a data declaration, or on a line of its own above
+  it. A label that names nothing, such as one at the end of a section, is reported as a warning.
+  So is one with the name of a register or an instruction, as it cannot be used.
 - **Data declarations**: `.word`, `.half`, `.byte`, `.ascii`, `.asciiz`, `.space`, `.align`.
-- **Includes**: `.include "relative/path.s"` splices another source file in at this point.
+- **Numbers**: decimal or hexadecimal (`0x…`), with an optional sign. A number that does not fit into
+  its field is truncated and reported as a warning, one with more than 32 bits is an error.
+  Most instructions read their 16-bit field as signed: a decimal number or the address of a label above
+  32767 is reported there as well. Load such an address with `lhi` and `ori`.
+- **Alignment**: the address of a word must be a multiple of 4, that of a half-word a multiple of 2;
+  any other access aborts the program. Put `.align 2` in front of a `.word` that follows bytes or text.
+- **Includes**: `.include "relative/path.s"` splices another source file in at this point. It
+  stands on a line of its own, without a label.
   - The path is resolved relative to the directory of the **including** file (the master for
     top-level includes; the included file for nested ones).
   - Absolute paths are rejected. So is including from an unsaved master, since there is no
@@ -85,8 +96,8 @@ directives:
   - Includes can be nested arbitrarily; cycles are detected and reported as a diagnostic. The same
     file may be included more than once; it is loaded just once but its contents are spliced in at
     every inclusion point.
-  - If an included file is open in another editor tab with unsaved changes, the linker uses the
-    live buffer rather than the on-disk content, so errors update as you type.
+  - If an included file is open in another editor tab, the linker uses the live buffer
+    rather than the on-disk content, so errors update as you type.
   - Errors in an included file are attributed to that file in the Problems view; clicking one opens
     the file (loading it into a new tab if needed) and jumps to the line.
 

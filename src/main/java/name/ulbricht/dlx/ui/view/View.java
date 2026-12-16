@@ -15,24 +15,12 @@ public interface View<R extends Parent, M> {
     /// some kind of caption or window title.
     ReadOnlyStringProperty titleProperty();
 
-    /// {@return the title of the view} The default implementation returns the
-    /// current value of [#titleProperty()].
-    default String getTitle() {
-        return titleProperty().get();
-    }
-
     /// {@return the read-only property for the description} This description is
     /// usually used in some kind of tooltip. The default implementation returns the
     /// same property as [#titleProperty()], so the description is the same as the
     /// title by default.
     default ReadOnlyStringProperty descriptionProperty() {
         return titleProperty();
-    }
-
-    /// {@return the description of the view} The default implementation returns the
-    /// current value of [#descriptionProperty()].
-    default String getDescription() {
-        return descriptionProperty().get();
     }
 
     /// {@return the root node of the view} This is the main content of the view

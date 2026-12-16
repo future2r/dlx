@@ -25,23 +25,15 @@ public final class TextPositionEvent extends Event {
     private final transient TextPosition textPosition;
     private final transient UUID sourceId;
 
-    /// Creates a new `TextPositionEvent` with the given text position.
-    ///
-    /// @param textPosition the text position to be carried by this event
-    public TextPositionEvent(final TextPosition textPosition) {
-        this(textPosition, null);
-    }
-
     /// Creates a new `TextPositionEvent` with the given text position and source
     /// identifier.
     ///
     /// @param textPosition the text position to be carried by this event
-    /// @param sourceId     the identifier of the source origin, or `null` if the
-    ///                     active editor should be used
+    /// @param sourceId     the identifier of the source origin
     public TextPositionEvent(final TextPosition textPosition, final UUID sourceId) {
         super(TEXT_POSITION_EVENT);
         this.textPosition = requireNonNull(textPosition);
-        this.sourceId = sourceId;
+        this.sourceId = requireNonNull(sourceId);
     }
 
     /// {@return the text position carried by this event}
@@ -49,8 +41,7 @@ public final class TextPositionEvent extends Event {
         return this.textPosition;
     }
 
-    /// {@return the identifier of the source origin, or `null` if the active editor
-    /// should be used}
+    /// {@return the identifier of the source origin}
     public UUID getSourceId() {
         return this.sourceId;
     }

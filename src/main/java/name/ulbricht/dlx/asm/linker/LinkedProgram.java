@@ -7,21 +7,18 @@ import java.util.UUID;
 
 import name.ulbricht.dlx.asm.Diagnostic;
 import name.ulbricht.dlx.asm.lexer.Token;
-import name.ulbricht.dlx.asm.lexer.TokenizedProgram;
 
 /// The result of the linker stage: a flat, line-grouped token stream that
 /// represents the fully-expanded program with all `.include` directives
 /// resolved.
 ///
-/// The parser consumes a [LinkedProgram] instead of a single
-/// [TokenizedProgram], allowing every diagnostic it produces to be attributed
+/// The parser consumes a [LinkedProgram] instead of the
+/// tokens of a single file, allowing every diagnostic it produces to be attributed
 /// to the originating source file via the parallel [#lineSourceIds] list.
 ///
 /// Single-file programs go through the linker too — they end up with a
 /// one-element [#units] list, [#lineSourceIds] containing only the master's id,
-/// and no linker diagnostics. The [#singleUnit] factory wraps a bare
-/// [TokenizedProgram] when no include resolution is needed (used by tests and
-/// callers that already have a tokenised program).
+/// and no linker diagnostics.
 ///
 /// @param masterId       id of the master source unit (always the first entry
 ///                       in [#units])
@@ -59,26 +56,5 @@ public record LinkedProgram(
         linesByUnit = linesByUnit.stream().map(List::copyOf).toList();
         lineSourceIds = List.copyOf(lineSourceIds);
         diagnostics = List.copyOf(diagnostics);
-    }
-
-    /// Wraps a single [TokenizedProgram] as a trivial [LinkedProgram] with no
-    /// included children. Used by callers that have already lexed their source
-    /// and do not need include resolution (tests and the linker's own internal
-    /// single-file fast path).
-    ///
-    /// The wrapper carries no [SourceUnit#path]; if a caller needs path
-    /// metadata for downstream UI features it should go through the full
-    /// [Linker] entry point instead.
-    ///
-    /// @param tokenized the lexer output to wrap
-    /// @return a [LinkedProgram] containing exactly one [SourceUnit] and one
-    ///         line group per logical line in `tokenized`
-    public static LinkedProgram singleUnit(final TokenizedProgram tokenized) {
-        requireNonNull(tokenized, "tokenized must not be null");
-
-        final var unit = new SourceUnit(tokenized.id(), null, "", tokenized);
-        final var lines = tokenized.lines();
-        final var sourceIds = lines.stream().map(_ -> tokenized.id()).toList();
-        return new LinkedProgram(tokenized.id(), List.of(unit), lines, sourceIds, tokenized.diagnostics());
     }
 }

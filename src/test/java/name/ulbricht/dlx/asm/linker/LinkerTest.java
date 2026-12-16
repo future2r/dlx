@@ -98,6 +98,15 @@ final class LinkerTest {
     final class Errors {
 
         @Test
+        @DisplayName("include path from the root of the drive is rejected")
+        void rootPathRejected(@TempDir final Path dir) {
+            final var linked = new Linker().link(UUID.randomUUID(), dir.resolve("main.s"),
+                    ".include \"/file.s\"\n", BufferProvider.NONE);
+
+            assertSingleError(linked, "Absolute include paths are not supported");
+        }
+
+        @Test
         @DisplayName("absolute include path is rejected")
         void absolutePathRejected(@TempDir final Path dir) throws IOException {
             final var masterPath = dir.resolve("main.s");
@@ -259,26 +268,6 @@ final class LinkerTest {
             assertNoErrors(linked);
             final var includedUnit = linked.units().get(1);
             assertEquals(liveContent, includedUnit.source());
-        }
-    }
-
-    @Nested
-    @DisplayName("LinkedProgram.singleUnit")
-    final class SingleUnitFactory {
-
-        @Test
-        @DisplayName("wraps a TokenizedProgram with matching sourceIds")
-        void wrapsTokenized() {
-            final var masterId = UUID.randomUUID();
-            final var linked = new Linker().link(masterId, null, "addi r1, r0, 1\n", BufferProvider.NONE);
-
-            final var tokenized = linked.units().getFirst().tokenized();
-            final var wrapped = LinkedProgram.singleUnit(tokenized);
-
-            assertEquals(tokenized.id(), wrapped.masterId());
-            assertEquals(1, wrapped.units().size());
-            assertEquals(wrapped.linesByUnit().size(), wrapped.lineSourceIds().size());
-            assertTrue(wrapped.lineSourceIds().stream().allMatch(tokenized.id()::equals));
         }
     }
 

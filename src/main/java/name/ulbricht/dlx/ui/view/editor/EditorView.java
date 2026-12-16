@@ -22,7 +22,7 @@ public final class EditorView implements View<Parent, EditorViewModel> {
     /// Loads the editor view from the FXML file with an empty source.
     ///
     /// @param buffers the workspace buffer provider used to resolve `.include`
-    ///                directives against open dirty editors
+    ///                directives against open editors
     /// @return The editor view with the loaded content.
     public static EditorView load(final BufferProvider buffers) {
         try {
@@ -36,7 +36,7 @@ public final class EditorView implements View<Parent, EditorViewModel> {
     ///
     /// @param file    the file to load into the editor, or null for an empty editor
     /// @param buffers the workspace buffer provider used to resolve `.include`
-    ///                directives against open dirty editors
+    ///                directives against open editors
     /// @return The configured editor view with the loaded content.
     /// @throws IOException if an I/O error occurs while loading the file
     public static EditorView load(final Path file, final BufferProvider buffers) throws IOException {

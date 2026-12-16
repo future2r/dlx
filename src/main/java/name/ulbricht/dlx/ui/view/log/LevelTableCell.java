@@ -1,5 +1,6 @@
 package name.ulbricht.dlx.ui.view.log;
 
+import java.util.Locale;
 import java.util.logging.Level;
 
 import javafx.scene.control.TableCell;
@@ -20,7 +21,7 @@ public final class LevelTableCell extends TableCell<LogEntry, Level> {
         if (empty || item == null) {
             setText(null);
         } else {
-            setText(Messages.getString("logLevel.util." + item.getName().toLowerCase()));
+            setText(Messages.getString("logLevel.util." + item.getName().toLowerCase(Locale.ROOT)));
         }
     }
 }

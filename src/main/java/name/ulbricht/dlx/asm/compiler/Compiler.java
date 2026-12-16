@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import name.ulbricht.dlx.asm.Diagnostic;
 import name.ulbricht.dlx.asm.Instruction;
@@ -28,9 +29,24 @@ import name.ulbricht.dlx.simulator.OperationCode;
 /// Translates a [ParsedProgram] into a flat byte array that can be loaded into
 /// the CPU. The compiler uses a two-pass approach: pass 1 collects labels and
 /// computes section sizes, pass 2 emits the binary.
+///
+/// Numbers that do not fit into their field are truncated and reported as a
+/// warning. A field accepts signed and unsigned values, so both `-1` and
+/// `0xFFFF` fit into 16 bits. Most instructions extend the sign of their field, so a
+/// decimal number or the address of a label above 32767 is reported as well, except for
+/// `lhi`, `ori`, `andi`, `xori` and `trap`, whose field has no sign.
 public final class Compiler {
 
+    /// The instructions whose field has no sign. They can work with the upper or the lower
+    /// half of an address.
+    private static final Set<String> UNSIGNED_FIELD_INSTRUCTIONS = Set.of(Instruction.LHI.mnemonic(),
+            Instruction.ORI.mnemonic(), Instruction.ANDI.mnemonic(), Instruction.XORI.mnemonic(),
+            Instruction.TRAP.mnemonic());
+
     private static final System.Logger LOG = System.getLogger(Compiler.class.getName());
+
+    /// The largest program in bytes: the distance a jump can reach.
+    private static final int MAX_PROGRAM_SIZE = 1 << 25;
 
     private final List<Diagnostic> diagnostics = new ArrayList<>();
     private final Map<String, Integer> symbols = new LinkedHashMap<>();
@@ -64,17 +80,14 @@ public final class Compiler {
         }
 
         var dataAddr = codeSize;
-        var dataSize = 0;
         for (final var decl : parsed.data()) {
             registerLabel(decl.label(), decl, dataAddr);
-            final var newAddr = advanceDataAddress(dataAddr, decl);
-            dataSize += newAddr - dataAddr;
-            dataAddr = newAddr;
+            dataAddr = advanceDataAddress(dataAddr, decl);
         }
 
         // --- Pass 2: emit bytes ---
 
-        final var program = new byte[codeSize + dataSize];
+        final var program = new byte[dataAddr];
 
         var instrAddr = 0;
         for (final var instr : parsed.code()) {
@@ -83,17 +96,17 @@ public final class Compiler {
             instrAddr += 4;
         }
 
-        var dataOffset = codeSize;
-        for (final var decl : parsed.data()) {
-            dataOffset = emitData(program, dataOffset, decl);
-        }
-
         if (hasErrors()) {
             final var errorCount = this.diagnostics.stream()
                     .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
             LOG.log(System.Logger.Level.ERROR, "Compilation of program " + parsed.id()
                     + " failed with " + errorCount + " error(s); no program produced.");
             return new CompiledProgram(parsed.id(), new byte[0], this.diagnostics);
+        }
+
+        var dataOffset = codeSize;
+        for (final var decl : parsed.data()) {
+            dataOffset = emitData(program, dataOffset, decl);
         }
 
         LOG.log(System.Logger.Level.INFO,
@@ -111,22 +124,36 @@ public final class Compiler {
         }
     }
 
+    /// Returns the address after the given declaration and reports invalid values.
+    /// A declaration with an error does not advance the address.
     private int advanceDataAddress(final int address, final ParsedDataDeclaration decl) {
         return switch (decl.directive()) {
             case "word" -> address + 4 * decl.values().size();
-            case "half" -> address + 2 * decl.values().size();
-            case "byte" -> address + decl.values().size();
+            case "half" -> {
+                decl.values().forEach(val -> checkRange(((Integer) val).intValue(), 16, decl));
+                yield address + 2 * decl.values().size();
+            }
+            case "byte" -> {
+                decl.values().forEach(val -> checkRange(((Integer) val).intValue(), 8, decl));
+                yield address + decl.values().size();
+            }
             case "ascii" -> address + stringValue(decl).getBytes(StandardCharsets.UTF_8).length;
             case "asciiz" -> address + stringValue(decl).getBytes(StandardCharsets.UTF_8).length + 1;
-            case "space" -> address + intValue(decl, 0);
+            case "space" -> {
+                final var n = intValue(decl, 0);
+                if (n < 0 || n > MAX_PROGRAM_SIZE - address) {
+                    addError("Invalid size of .space: " + n, decl);
+                    yield address;
+                }
+                yield address + n;
+            }
             case "align" -> {
                 final var n = intValue(decl, 0);
-                if (validateAlignment(n, decl) && n > 0) {
-                    final var alignment = 1 << n; // 2^n
-                    final var rem = address % alignment;
-                    yield rem == 0 ? address : address + alignment - rem;
+                if (n < 0 || n > 8) {
+                    addError("Alignment exponent must be between 0 and 8, got " + n, decl);
+                    yield address;
                 }
-                yield address;
+                yield align(address, n);
             }
             default -> {
                 addError("Unknown directive '." + decl.directive() + "'", decl);
@@ -135,7 +162,15 @@ public final class Compiler {
         };
     }
 
-    private int emitData(final byte[] program, final int startOffset, final ParsedDataDeclaration decl) {
+    /// Rounds an address up to the next multiple of 2^exponent.
+    private static int align(final int address, final int exponent) {
+        final var alignment = 1 << exponent;
+        return (address + alignment - 1) & -alignment;
+    }
+
+    /// Writes a declaration that was checked by [#advanceDataAddress] and returns
+    /// the offset after it.
+    private static int emitData(final byte[] program, final int startOffset, final ParsedDataDeclaration decl) {
         var offset = startOffset;
 
         switch (decl.directive()) {
@@ -156,33 +191,15 @@ public final class Compiler {
                     program[offset++] = (byte) ((Integer) val).intValue();
                 }
             }
-            case "ascii" -> {
+            // The terminator, the space and the padding are already zero-initialised
+            case "ascii", "asciiz" -> {
                 final var bytes = stringValue(decl).getBytes(StandardCharsets.UTF_8);
                 System.arraycopy(bytes, 0, program, offset, bytes.length);
-                offset += bytes.length;
+                offset += bytes.length + ("asciiz".equals(decl.directive()) ? 1 : 0);
             }
-            case "asciiz" -> {
-                final var bytes = stringValue(decl).getBytes(StandardCharsets.UTF_8);
-                System.arraycopy(bytes, 0, program, offset, bytes.length);
-                offset += bytes.length;
-                program[offset++] = 0;
-            }
-            case "space" -> {
-                final var n = intValue(decl, 0);
-                // bytes are already zero-initialised
-                offset += n;
-            }
-            case "align" -> {
-                final var n = intValue(decl, 0);
-                if (validateAlignment(n, decl) && n > 0) {
-                    final var alignment = 1 << n; // 2^n
-                    final var rem = offset % alignment;
-                    if (rem != 0) {
-                        offset += alignment - rem;
-                    }
-                }
-            }
-            default -> addError("Unknown directive '." + decl.directive() + "'", decl);
+            case "space" -> offset += intValue(decl, 0);
+            case "align" -> offset = align(offset, intValue(decl, 0));
+            default -> throw new IllegalStateException("Unchecked directive: " + decl.directive());
         }
         return offset;
     }
@@ -287,10 +304,12 @@ public final class Compiler {
             return 0;
         }
         final var rd = expectRegister(instr, 0);
-        final var imm = resolveImmediate(instr, 1);
+        final var value = resolveImmediate(instr, 1);
         if (rd < 0) {
             return 0;
         }
+        // A number is the upper half itself, a label stands for its whole address
+        final var imm = instr.operands().get(1) instanceof LabelImmediateOperand ? value >>> 16 : value;
         return encodeI(OperationCode.LHI.code(), 0, rd, imm);
     }
 
@@ -339,10 +358,15 @@ public final class Compiler {
     private int resolveImmediate(final ParsedInstruction instr, final int index) {
         final var op = instr.operands().get(index);
         if (op instanceof final ImmediateOperand imm) {
+            checkImmediate(instr, imm.value(), imm.hexadecimal());
             return imm.value();
         }
         if (op instanceof final LabelImmediateOperand labelImm) {
-            return resolveLabel(instr, labelImm.name());
+            final var addr = resolveLabel(instr, labelImm.name());
+            if (!UNSIGNED_FIELD_INSTRUCTIONS.contains(instr.opcode())) {
+                checkLabelAddress(instr, labelImm.name(), addr);
+            }
+            return addr;
         }
         addError("Expected immediate or label operand", instr);
         return 0;
@@ -353,10 +377,12 @@ public final class Compiler {
     private int[] resolveMemory(final ParsedInstruction instr, final int index) {
         final var op = instr.operands().get(index);
         if (op instanceof final MemoryOperand mem) {
+            checkImmediate(instr, mem.offset(), mem.hexadecimal());
             return new int[] { mem.offset(), mem.baseReg() };
         }
         if (op instanceof final LabelMemoryOperand labelMem) {
             final var addr = resolveLabel(instr, labelMem.offsetLabel());
+            checkLabelAddress(instr, labelMem.offsetLabel(), addr);
             return new int[] { addr, labelMem.baseReg() };
         }
         addError("Expected memory operand", instr);
@@ -411,12 +437,30 @@ public final class Compiler {
         return ((Integer) decl.values().get(index)).intValue();
     }
 
-    private boolean validateAlignment(final int n, final ParsedDataDeclaration decl) {
-        if (n < 0 || n > 8) {
-            addError("Alignment exponent must be between 0 and 8, got " + n, decl);
-            return false;
+    private void checkRange(final int value, final int bits, final ParsedElement element) {
+        if (value < -(1 << (bits - 1)) || value >= 1 << bits) {
+            addDiagnostic(Diagnostic.Severity.WARNING,
+                    "Value " + value + " does not fit into " + bits + " bits and is truncated", element);
         }
-        return true;
+    }
+
+    /// A hexadecimal number is taken as a bit pattern, which may use the sign bit.
+    private void checkImmediate(final ParsedInstruction instr, final int value, final boolean hexadecimal) {
+        checkRange(value, 16, instr);
+        if (!hexadecimal && value > Short.MAX_VALUE && value < 1 << 16
+                && !UNSIGNED_FIELD_INSTRUCTIONS.contains(instr.opcode())) {
+            addDiagnostic(Diagnostic.Severity.WARNING, "Value " + value
+                    + " does not fit into a signed 16-bit field and becomes " + (short) value, instr);
+        }
+    }
+
+    /// The processor extends the sign of the 16-bit field, so a higher address would
+    /// become another one.
+    private void checkLabelAddress(final ParsedInstruction instr, final String name, final int addr) {
+        if (addr > Short.MAX_VALUE) {
+            addDiagnostic(Diagnostic.Severity.WARNING, "Address " + addr + " of label '" + name
+                    + "' does not fit into a signed 16-bit field and is truncated", instr);
+        }
     }
 
     private void addError(final String msg, final ParsedElement element) {
@@ -424,8 +468,6 @@ public final class Compiler {
     }
 
     private void addDiagnostic(final Diagnostic.Severity severity, final String msg, final ParsedElement element) {
-        requireNonNull(severity);
-
         this.diagnostics.add(
                 new Diagnostic(Diagnostic.Stage.COMPILING, severity, element.sourceId(), element.pos(), msg));
     }

@@ -30,9 +30,8 @@ public record TokenizedProgram(UUID id, List<Token> tokens, List<Diagnostic> dia
     }
 
     /// Groups the token list into logical lines by splitting on [EOLToken]
-    /// boundaries. EOL tokens themselves are dropped; empty trailing lines are
-    /// dropped too. The returned outer list and each inner list are
-    /// unmodifiable.
+    /// boundaries. EOL tokens themselves are dropped, empty lines are
+    /// kept. The returned outer list and each inner list are unmodifiable.
     ///
     /// @return the tokens grouped by logical line
     public List<List<Token>> lines() {

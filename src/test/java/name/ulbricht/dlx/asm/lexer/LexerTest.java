@@ -1,14 +1,21 @@
 package name.ulbricht.dlx.asm.lexer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import name.ulbricht.dlx.asm.Diagnostic;
 import name.ulbricht.dlx.util.TextPosition;
 
 @DisplayName("Lexer")
@@ -341,6 +348,96 @@ final class LexerTest {
         }
     }
 
+    @Nested
+    @DisplayName("Number ranges and platform differences")
+    final class NumbersAndPlatforms {
+
+        @ParameterizedTest
+        @CsvSource({
+            "0xFFFFFFFF, -1", "0x80000000, -2147483648", "0x7FFFFFFF, 2147483647", "-0x10, -16",
+            "-0x80000000, -2147483648", "-2147483648, -2147483648", "2147483647, 2147483647"
+        })
+        @DisplayName("Numbers of the full 32-bit range")
+        void fullRange(final String number, final int value) {
+            assertLexer(number,
+                    new IntLiteralToken(pos(0, 0), number, value),
+                    new EOLToken(pos(0, number.length())));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = { "0x100000000", "-0x80000001", "2147483648", "-2147483649" })
+        @DisplayName("Numbers with more than 32 bits produce an error")
+        void outOfRange(final String number) {
+            final var tokenized = new Lexer(LexerMode.ASSEMBLER).tokenize(UUID.randomUUID(), number);
+            assertEquals(1, tokenized.diagnostics().size());
+            assertEquals("Invalid number '" + number + "'", tokenized.diagnostics().getFirst().message());
+        }
+
+        @Test
+        @DisplayName("Windows line ends produce the same tokens as Unix line ends")
+        void windowsLineEnds() {
+            final var source = "main: nop ; comment\n\ntrap 0\n";
+            final var unix = new Lexer(LexerMode.HIGHLIGHTING).tokenize(UUID.randomUUID(), source);
+            final var windows = new Lexer(LexerMode.HIGHLIGHTING)
+                    .tokenize(UUID.randomUUID(), source.replace("\n", "\r\n"));
+
+            assertIterableEquals(unix.tokens(), windows.tokens());
+            assertEquals(List.of(), windows.diagnostics());
+        }
+
+        @Test
+        @DisplayName("Upper case names do not depend on the language of the system")
+        void turkishLocale() {
+            final var defaultLocale = Locale.getDefault();
+            Locale.setDefault(Locale.of("tr"));
+            try {
+                assertLexer("ADDI",
+                        new InstructionToken(pos(0, 0), "ADDI", "addi"),
+                        new EOLToken(pos(0, 4)));
+            } finally {
+                Locale.setDefault(defaultLocale);
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("Strings")
+    final class Strings {
+
+        @Test
+        @DisplayName("All escape sequences")
+        void escapes() {
+            final var raw = "\"\\n\\t\\r\\\\\\\"\\0\"";
+            assertLexer(raw,
+                    new StringLiteralToken(pos(0, 0), raw, "\n\t\r\\\"\0"),
+                    new EOLToken(pos(0, raw.length())));
+        }
+
+        @ParameterizedTest
+        @CsvSource(quoteCharacter = '\'', textBlock = """
+                "a\\x", 'Unknown escape ''\\x'''
+                "abc, Unterminated string literal
+                "abc\\, Unterminated string literal
+                """)
+        @DisplayName("Invalid strings produce an error")
+        void invalid(final String source, final String message) {
+            final var tokenized = new Lexer(LexerMode.ASSEMBLER).tokenize(UUID.randomUUID(), source);
+            assertEquals(List.of(message), tokenized.diagnostics().stream().map(Diagnostic::message).toList());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "add, 1", "R31, 1", "r32, 0", "r99999999999, 0", "adder, 0" })
+    @DisplayName("A label with the name of a register or an instruction is reported with a warning")
+    void reservedLabel(final String name, final int warnings) {
+        final var diagnostics = new Lexer(LexerMode.ASSEMBLER).tokenize(UUID.randomUUID(), name + ": trap 0")
+                .diagnostics();
+
+        assertEquals(warnings, diagnostics.size());
+        assertTrue(diagnostics.stream().allMatch(d -> d.severity() == Diagnostic.Severity.WARNING
+                && d.message().startsWith("Label '" + name + "' cannot be used")));
+    }
+
     private static TextPosition pos(final int line, final int col) {
         return new TextPosition(line, col);
     }
@@ -366,5 +463,4 @@ final class LexerTest {
 
         assertIterableEquals(filteredTokens, assemblerTokens);
     }
-
 }

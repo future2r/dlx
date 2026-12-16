@@ -12,8 +12,8 @@ import name.ulbricht.dlx.config.UserPreferences;
 
 /// Logging service that also stores recent log records and notifies listeners
 /// about changes. This implementation uses the 'java.util.logging' framework.
-/// The application itselfs however uses the 'System.Logger' API. This way, the
-/// application stys independent of the underlying logging framework.
+/// The application itself however uses the 'System.Logger' API. This way, the
+/// application stays independent of the underlying logging framework.
 public final class Logging {
 
     /// Maximum number of records retained in this store.
@@ -107,8 +107,10 @@ public final class Logging {
     /// Returns an immutable snapshot of the currently retained records.
     ///
     /// @return snapshot of current records
-    public synchronized List<LogRecord> snapshot() {
-        return List.copyOf(this.records);
+    public List<LogRecord> snapshot() {
+        synchronized (this.records) {
+            return List.copyOf(this.records);
+        }
     }
 
     /// Clears all retained records.

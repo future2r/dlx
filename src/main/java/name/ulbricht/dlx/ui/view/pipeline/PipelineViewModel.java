@@ -9,6 +9,7 @@ import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.util.Subscription;
 import name.ulbricht.dlx.simulator.CPU;
 import name.ulbricht.dlx.simulator.CPU.PipelineSnapshot;
 import name.ulbricht.dlx.simulator.ControlSignals;
@@ -18,12 +19,14 @@ import name.ulbricht.dlx.simulator.IdExLatch;
 import name.ulbricht.dlx.simulator.IfIdLatch;
 import name.ulbricht.dlx.simulator.InstructionFormatter;
 import name.ulbricht.dlx.simulator.MemWbLatch;
+import name.ulbricht.dlx.ui.view.ProcessorUpdates;
 
 /// View model for the pipeline view. Exposes per-stage display strings derived
 /// from the [CycleListener.Cycle] snapshot delivered with each cycle end event.
-public final class PipelineViewModel implements CycleListener {
+public final class PipelineViewModel {
 
     private final Executor uiExecutor;
+    private Subscription processorSubscription = Subscription.EMPTY;
 
     private final ObjectProperty<CPU> processor = new SimpleObjectProperty<>();
 
@@ -54,12 +57,15 @@ public final class PipelineViewModel implements CycleListener {
     private final ReadOnlyStringWrapper wbResult = new ReadOnlyStringWrapper("");
     private final ReadOnlyStringWrapper wbRd = new ReadOnlyStringWrapper("");
 
+    /// The latch shown in the MEM stage. Its instruction is in WB in the next cycle.
+    private MemWbLatch shownMemWb = MemWbLatch.BUBBLE;
+
     /// Creates a new pipeline view model.
     ///
     /// @param uiExecutor the executor to use for UI updates, must not be `null`
     public PipelineViewModel(@NamedArg("uiExecutor") final Executor uiExecutor) {
         this.uiExecutor = requireNonNull(uiExecutor);
-        this.processor.subscribe(this::processorChanged);
+        this.processor.subscribe((_, newProcessor) -> processorChanged(newProcessor));
     }
 
     /// {@return a property representing the current processor}
@@ -247,20 +253,36 @@ public final class PipelineViewModel implements CycleListener {
         return this.wbRd.get();
     }
 
-    @Override
-    public void onCycle(final CycleListener.Cycle cycle) {
+    // Called by the thread that runs the processor
+    private void cycleChanged(final CycleListener.Cycle cycle, final ProcessorUpdates updates) {
         if (cycle.state() == CycleListener.CycleState.END) {
-            this.uiExecutor.execute(() -> updateFromSnapshot(cycle.pipeline()));
+            updates.execute(() -> {
+                if (cycle.cycles() == 0) {
+                    // A program was loaded: nothing of the previous one is left in MEM
+                    this.shownMemWb = MemWbLatch.BUBBLE;
+                }
+                updateWb(this.shownMemWb);
+                updateFromSnapshot(cycle.pipeline());
+            });
         }
     }
 
-    private void processorChanged(final CPU oldProcessor, final CPU newProcessor) {
-        if (oldProcessor != null) {
-            oldProcessor.removeCycleListener(this);
-        }
+    private void processorChanged(final CPU newProcessor) {
+        this.processorSubscription.unsubscribe();
+        this.processorSubscription = Subscription.EMPTY;
         clearAll();
         if (newProcessor != null) {
-            newProcessor.addCycleListener(this);
+            if (newProcessor.getCycles() > 0) {
+                // The instruction in WB is not part of the snapshot, so WB stays empty
+                updateFromSnapshot(newProcessor.getPipelineSnapshot());
+            }
+            final var updates = new ProcessorUpdates(this.uiExecutor);
+            final CycleListener cycleListener = cycle -> cycleChanged(cycle, updates);
+            newProcessor.addCycleListener(cycleListener);
+            this.processorSubscription = () -> {
+                updates.stop();
+                newProcessor.removeCycleListener(cycleListener);
+            };
         }
     }
 
@@ -286,13 +308,15 @@ public final class PipelineViewModel implements CycleListener {
         this.wbInstruction.set("");
         this.wbResult.set("");
         this.wbRd.set("");
+
+        this.shownMemWb = MemWbLatch.BUBBLE;
     }
 
     private void updateFromSnapshot(final PipelineSnapshot pipeline) {
         updateIf(pipeline.ifId());
         updateId(pipeline.idEx());
         updateEx(pipeline.exMem());
-        updateMemWb(pipeline.memWb());
+        updateMem(pipeline.memWb());
     }
 
     private void updateIf(final IfIdLatch ifId) {
@@ -322,7 +346,7 @@ public final class PipelineViewModel implements CycleListener {
     }
 
     private void updateEx(final ExMemLatch exMem) {
-        if (exMem == ExMemLatch.BUBBLE) {
+        if (exMem.equals(ExMemLatch.BUBBLE)) {
             this.exInstruction.set("bubble");
             this.exAluResult.set("");
             this.exRd.set("");
@@ -333,23 +357,22 @@ public final class PipelineViewModel implements CycleListener {
         }
     }
 
-    private void updateMemWb(final MemWbLatch memWb) {
-        // Shift the current MEM display into WB, then update MEM from the
-        // new latch. When MEM still shows its initial cleared state (empty
-        // string) we display "bubble" in WB instead.
-        final var prevMemInstr = this.memInstruction.get();
-        if (prevMemInstr == null || prevMemInstr.isEmpty()) {
+    private void updateWb(final MemWbLatch memWb) {
+        if (memWb.equals(MemWbLatch.BUBBLE)) {
             this.wbInstruction.set("bubble");
             this.wbResult.set("");
             this.wbRd.set("");
         } else {
-            this.wbInstruction.set(prevMemInstr);
-            this.wbResult.set(this.memAluResult.get());
-            this.wbRd.set(this.memRd.get());
+            final var result = memWb.ctrl().memToReg() ? memWb.memData() : memWb.aluResult();
+            this.wbInstruction.set(describeFromControl(memWb.ctrl()));
+            this.wbResult.set("0x%08X".formatted(Integer.valueOf(result)));
+            this.wbRd.set("R%d".formatted(Integer.valueOf(memWb.rd())));
         }
+    }
 
-        // Update MEM from the new memWb latch
-        if (memWb == MemWbLatch.BUBBLE) {
+    private void updateMem(final MemWbLatch memWb) {
+        this.shownMemWb = memWb;
+        if (memWb.equals(MemWbLatch.BUBBLE)) {
             this.memInstruction.set("bubble");
             this.memAluResult.set("");
             this.memData.set("");
@@ -369,11 +392,7 @@ public final class PipelineViewModel implements CycleListener {
     /// Derives a short instruction description from control signals. This is used
     /// for stages past ID where the original instruction word is no
     /// longer available.
-    @SuppressWarnings("checkstyle:NPathComplexity")
     private static String describeFromControl(final ControlSignals ctrl) {
-        if (ctrl == ControlSignals.NOP) {
-            return "NOP";
-        }
         if (ctrl.trap()) {
             return "TRAP";
         }

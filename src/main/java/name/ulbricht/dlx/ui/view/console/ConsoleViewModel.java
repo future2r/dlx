@@ -38,7 +38,7 @@ public final class ConsoleViewModel {
         }
     }
 
-    /// {@return a read-only property containing the full console text}
+    /// {@return a read-only property containing the console text}
     public ReadOnlyStringProperty textProperty() {
         return this.text.getReadOnlyProperty();
     }
@@ -58,13 +58,7 @@ public final class ConsoleViewModel {
         this.console.removeListener(this.consoleListener);
     }
 
-    private void consoleChanged(final Console.Change change) {
-        this.uiExecutor.execute(() -> {
-            if (change.cleared()) {
-                this.text.set("");
-            } else {
-                this.text.set(this.text.get() + change.appended());
-            }
-        });
+    private void consoleChanged() {
+        this.uiExecutor.execute(() -> this.text.set(this.console.snapshot()));
     }
 }

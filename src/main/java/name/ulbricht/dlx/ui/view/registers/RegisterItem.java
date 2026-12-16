@@ -6,7 +6,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import name.ulbricht.dlx.simulator.Access;
 
-/// Represents a register item in the internals view, containing the register
+/// Represents a register item in the registers view, containing the register
 /// index, value, and change status.
 public final class RegisterItem {
 

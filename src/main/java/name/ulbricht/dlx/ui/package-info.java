@@ -1,2 +1,2 @@
-/// User interface of the applicatrion.
+/// User interface of the application.
 package name.ulbricht.dlx.ui;

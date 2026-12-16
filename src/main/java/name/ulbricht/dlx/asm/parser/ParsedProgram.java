@@ -13,8 +13,8 @@ import name.ulbricht.dlx.asm.Diagnostic;
 /// the parser merges all data declarations into `data` and all instructions into
 /// `code`, preserving their relative order within each section.
 ///
-/// The `diagnostics` list collects all problems found during both lexing and
-/// parsing.
+/// The `diagnostics` list collects the problems found during parsing. Problems of
+/// earlier stages are part of the linked program.
 ///
 /// @param id          a unique identifier for the parsed program
 /// @param data        the list of data declarations, in source order

@@ -20,7 +20,7 @@ import name.ulbricht.dlx.ui.scene.control.HexadecimalTableCell;
 import name.ulbricht.dlx.ui.view.View;
 import name.ulbricht.dlx.ui.view.Views;
 
-/// View for the internals of the processor.
+/// View for the registers of the processor.
 public final class RegistersView implements View<Parent, RegistersViewModel> {
 
     /// Loads the registers view from the FXML file.

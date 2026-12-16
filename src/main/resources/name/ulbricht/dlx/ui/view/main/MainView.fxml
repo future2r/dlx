@@ -20,7 +20,7 @@
 <?import name.ulbricht.dlx.ui.view.main.RunService?>
 <?import name.ulbricht.dlx.ui.view.ViewServices?>
 
-<VBox xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1"
+<VBox xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
     fx:id="mainRoot" fx:controller="name.ulbricht.dlx.ui.view.main.MainController"
     prefWidth="1000" prefHeight="650">
 
@@ -68,7 +68,7 @@
                     <fx:include source="/name/ulbricht/dlx/ui/icon/save_16_regular.fxml" styleClass="fluent-icon-blue"/>
                 </graphic>
             </MenuItem>
-            <MenuItem text="%main.menu.file.saveAs.text" accelerator="Ctrl+Shift+S" onAction="#handleSaveAs" disable="${!controller.canSave}"/>
+            <MenuItem text="%main.menu.file.saveAs.text" accelerator="Ctrl+Shift+S" onAction="#handleSaveAs" disable="${!controller.canSaveAs}"/>
             <SeparatorMenuItem/>
             <MenuItem text="%main.menu.file.preferences.text" onAction="#handlePreferences">
                 <graphic>
@@ -129,12 +129,12 @@
 
         <!-- build menu -->
         <Menu text="%main.menu.build.text">
-            <MenuItem fx:id="compileMenuItem" text="%main.menu.build.compile.text" accelerator="F7" onAction="#handleCompile" disable="${!controller.canCompile}">
+            <MenuItem text="%main.menu.build.compile.text" accelerator="F7" onAction="#handleCompile" disable="${!controller.canCompile}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/flash_16_regular.fxml" styleClass="fluent-icon-orange"/>
                 </graphic>
             </MenuItem>
-            <MenuItem fx:id="compileAndLoadMenuItem" text="%main.menu.build.compileAndLoad.text" accelerator="F5" onAction="#handleCompileAndLoad" disable="${!controller.canLoad}">
+            <MenuItem text="%main.menu.build.compileAndLoad.text" accelerator="F5" onAction="#handleCompileAndLoad" disable="${!controller.canLoad}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/flash_sparkle_16_regular.fxml" styleClass="fluent-icon-orange"/>
                 </graphic>
@@ -182,7 +182,7 @@
     </MenuBar>
 
     <!-- main tool bar -->
-    <ToolBar fx:id="toolBar">
+    <ToolBar>
 
         <!-- file section -->
         <Button onAction="#handleNew">
@@ -342,7 +342,7 @@
     </StackPane>
 
     <!-- status bar-->
-    <HBox fx:id="statusBar" styleClass="status-bar">
+    <HBox styleClass="status-bar">
 
         <Label fx:id="statusLabel">
             <graphic>

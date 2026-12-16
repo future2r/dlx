@@ -18,7 +18,7 @@ import static java.util.Objects.requireNonNull;
 ///   whose value is written to memory. No register is modified.
 /// - **Branch instructions** (`BEQZ`, `BNEZ`) - `rd` is unused (zero). `rs1` is
 ///   the register tested. `immediate` is the signed byte offset added to the
-///   instruction's PC to form the branch target.
+///   instruction's `PC + 4` to form the branch target.
 /// - **Jump-register instructions** (`JR`, `JALR`) - `rs1` holds the jump target
 ///   address. `rd` is unused except for `JALR`, where the hardware implicitly
 ///   writes `PC + 4` to R31 (the link register).

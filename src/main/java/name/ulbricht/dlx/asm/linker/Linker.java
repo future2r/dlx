@@ -7,7 +7,6 @@ import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,7 +71,7 @@ public final class Linker {
         requireNonNull(masterSource, "masterSource must not be null");
         requireNonNull(buffers, "buffers must not be null");
 
-        LOG.log(System.Logger.Level.INFO, "Starting linking of program " + masterId + ".");
+        LOG.log(System.Logger.Level.DEBUG, "Starting linking of program " + masterId + ".");
 
         final var state = new State(buffers);
 
@@ -94,9 +93,9 @@ public final class Linker {
         final var errorCount = state.diagnostics.stream()
                 .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
         if (errorCount == 0) {
-            LOG.log(System.Logger.Level.INFO, "Linking of program " + masterId + " completed successfully.");
+            LOG.log(System.Logger.Level.DEBUG, "Linking of program " + masterId + " completed successfully.");
         } else {
-            LOG.log(System.Logger.Level.WARNING,
+            LOG.log(System.Logger.Level.DEBUG,
                     "Linking of program " + masterId + " completed with " + errorCount + " error(s).");
         }
 
@@ -158,7 +157,9 @@ public final class Linker {
                     "Invalid include path: " + raw));
             return null;
         }
-        if (asPath.isAbsolute()) {
+        // Not isAbsolute(): on Windows that is false for "/file.s", which does not
+        // start at the including file either
+        if (asPath.getRoot() != null) {
             state.diagnostics.add(linkerError(inc.directive(), parent.id(),
                     "Absolute include paths are not supported: " + raw));
             return null;
@@ -203,8 +204,7 @@ public final class Linker {
             return null;
         }
 
-        final var childUuid = state.uuidByPath.computeIfAbsent(canonical,
-                p -> UUID.nameUUIDFromBytes(p.toString().getBytes(UTF_8)));
+        final var childUuid = UUID.nameUUIDFromBytes(canonical.toString().getBytes(UTF_8));
         final var childTokenized = lex(childUuid, childSource);
         final var unit = new SourceUnit(childUuid, canonical, childSource, childTokenized);
         state.registerUnit(unit);
@@ -278,7 +278,6 @@ public final class Linker {
         private final BufferProvider buffers;
         private final Map<Path, SourceUnit> unitsByPath = new LinkedHashMap<>();
         private final Map<UUID, SourceUnit> unitsById = new LinkedHashMap<>();
-        private final Map<Path, UUID> uuidByPath = new HashMap<>();
         private final Set<Path> stack = new HashSet<>();
         private final List<List<Token>> outputLines = new ArrayList<>();
         private final List<UUID> outputSourceIds = new ArrayList<>();

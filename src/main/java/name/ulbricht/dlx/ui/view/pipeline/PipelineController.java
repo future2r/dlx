@@ -42,5 +42,7 @@ public final class PipelineController {
 
     void dispose() {
         this.viewModel.processorProperty().unbind();
+        // Removes the listeners from the processor
+        this.viewModel.processorProperty().set(null);
     }
 }

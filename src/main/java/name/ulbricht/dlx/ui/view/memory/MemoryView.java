@@ -5,6 +5,7 @@ import static java.util.Objects.requireNonNull;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Parent;
 import javafx.scene.control.TableCell;
@@ -76,7 +77,7 @@ public final class MemoryView implements View<Parent, MemoryViewModel> {
     public static Callback<CellDataFeatures<MemoryRow, String>, ObservableValue<String>> asciiValueFactory() {
         return cdf -> {
             final var row = cdf.getValue();
-            return new javafx.beans.property.SimpleStringProperty(row != null ? row.asciiText() : "");
+            return new SimpleStringProperty(row != null ? row.asciiText() : "");
         };
     }
 

@@ -25,13 +25,17 @@ public final class ConsoleController {
 
     @FXML
     private void initialize() {
+        this.consoleTextArea.setText(this.viewModel.getText());
         this.textSubscription = this.viewModel.textProperty().subscribe(this::updateText);
-        updateText(this.viewModel.getText());
     }
 
-    private void updateText(final String text) {
-        this.consoleTextArea.setText(text);
-        this.consoleTextArea.positionCaret(text.length());
+    private void updateText(final String oldText, final String newText) {
+        if (newText.startsWith(oldText)) {
+            this.consoleTextArea.appendText(newText.substring(oldText.length()));
+        } else {
+            this.consoleTextArea.setText(newText);
+            this.consoleTextArea.end();
+        }
     }
 
     /// {@return root node of this view}

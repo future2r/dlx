@@ -30,8 +30,13 @@ import name.ulbricht.dlx.util.TextPosition;
 /// sections.
 ///
 /// Multiple `.data` and `.text` segment switches are handled transparently;
-/// their contents are merged into the respective section lists. Content that
-/// appears before any segment directive is treated as data.
+/// their contents are merged into the respective section lists. The section of
+/// an element only depends on whether it is a data declaration or an
+/// instruction, not on the current segment.
+///
+/// A label belongs to the instruction or data declaration on the same line or on
+/// the next line that is not empty. A label without such an element is ignored
+/// and reported as a warning.
 ///
 /// Lines may originate from different source units when the master file
 /// included others. The parser stamps every parsed element and every
@@ -52,7 +57,7 @@ public final class Parser {
     private List<ParsedDataDeclaration> data;
     private List<ParsedInstruction> code;
     private List<Diagnostic> diagnostics;
-    private String pendingLabel;
+    private Label pendingLabel;
     private UUID currentSourceId;
 
     /// Parses the linker's output into a [ParsedProgram].
@@ -70,7 +75,7 @@ public final class Parser {
     public ParsedProgram parse(final LinkedProgram linked) {
         requireNonNull(linked, "linked must not be null");
 
-        LOG.log(System.Logger.Level.INFO, "Starting parsing of program " + linked.masterId() + ".");
+        LOG.log(System.Logger.Level.DEBUG, "Starting parsing of program " + linked.masterId() + ".");
 
         this.data = new ArrayList<>();
         this.code = new ArrayList<>();
@@ -86,76 +91,82 @@ public final class Parser {
                 parseLine(line);
             }
         }
+        warnUnattached(this.pendingLabel);
 
         final var errorCount = this.diagnostics.stream()
                 .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
         if (errorCount == 0) {
-            LOG.log(System.Logger.Level.INFO,
+            LOG.log(System.Logger.Level.DEBUG,
                     "Parsing of program " + linked.masterId() + " completed successfully.");
         } else {
-            LOG.log(System.Logger.Level.WARNING,
+            LOG.log(System.Logger.Level.DEBUG,
                     "Parsing of program " + linked.masterId() + " completed with " + errorCount + " error(s).");
         }
 
-        return new ParsedProgram(linked.masterId(), List.copyOf(this.data), List.copyOf(this.code),
-                List.copyOf(this.diagnostics));
+        return new ParsedProgram(linked.masterId(), this.data, this.code, this.diagnostics);
     }
 
     private void parseLine(final List<Token> line) {
         var cursor = 0;
-        String label = null;
 
-        // Optional leading label definition
+        // Optional leading label definition; it replaces a label pending from a
+        // prior label-only line
         if (line.get(cursor) instanceof final LabelDefinitionToken ldt) {
-            label = ldt.name();
+            warnUnattached(this.pendingLabel);
+            this.pendingLabel = new Label(this.currentSourceId, ldt);
             cursor++;
         }
 
         // Label-only line: defer the label to the next real line
         if (cursor == line.size()) {
-            this.pendingLabel = label;
             return;
         }
 
-        // Merge with any pending label from a prior label-only line
-        final var effectiveLabel = label != null ? label : this.pendingLabel;
+        final var label = this.pendingLabel;
+        final var labelName = label != null ? label.token().name() : null;
         this.pendingLabel = null;
 
         final var token = line.get(cursor);
         final var rest = line.subList(cursor + 1, line.size());
 
         switch (token) {
-            case final DirectiveToken dt -> parseDirective(effectiveLabel, dt, rest);
-            case final InstructionToken it -> parseInstruction(effectiveLabel, it, rest);
+            case final DirectiveToken dt when "data".equals(dt.name()) || "text".equals(dt.name()) -> {
+                warnUnattached(label);
+                parseSegment(dt, rest);
+            }
+            case final DirectiveToken dt -> parseDirective(labelName, dt, rest);
+            case final InstructionToken it -> parseInstruction(labelName, it, rest);
             default -> addError("Unexpected token", token, token.raw().length());
+        }
+    }
+
+    private void warnUnattached(final Label label) {
+        if (label != null) {
+            final var token = label.token();
+            addDiagnostic(Diagnostic.Severity.WARNING, label.sourceId(), "Label '" + token.name()
+                    + "' is ignored: no instruction or data declaration follows", token, token.raw().length());
+        }
+    }
+
+    private void parseSegment(final DirectiveToken dt, final List<Token> rest) {
+        // Segment switches: no operands expected
+        if (!rest.isEmpty()) {
+            addError("Unexpected tokens after ." + dt.name(), rest.getFirst(), 0);
         }
     }
 
     private void parseDirective(final String label, final DirectiveToken dt, final List<Token> rest) {
         switch (dt.name()) {
-            case "data", "text" -> {
-                // Segment switches: no operands expected
-                if (!rest.isEmpty()) {
-                    addError("Unexpected tokens after ." + dt.name(), rest.getFirst(), 0);
-                }
-            }
             case "word", "half", "byte" -> {
                 final var values = parseIntList(rest, dt);
                 if (values != null) {
                     this.data.add(new ParsedDataDeclaration(this.currentSourceId, dt.pos(), label, dt.name(), values));
                 }
             }
-            case "ascii" -> {
+            case "ascii", "asciiz" -> {
                 final var str = parseSingleString(rest, dt);
                 if (str != null) {
-                    this.data.add(new ParsedDataDeclaration(this.currentSourceId, dt.pos(), label, "ascii",
-                            List.of(str)));
-                }
-            }
-            case "asciiz" -> {
-                final var str = parseSingleString(rest, dt);
-                if (str != null) {
-                    this.data.add(new ParsedDataDeclaration(this.currentSourceId, dt.pos(), label, "asciiz",
+                    this.data.add(new ParsedDataDeclaration(this.currentSourceId, dt.pos(), label, dt.name(),
                             List.of(str)));
                 }
             }
@@ -166,6 +177,9 @@ public final class Parser {
                             List.of(value)));
                 }
             }
+            // The linker has replaced all others
+            case "include" -> addError(".include must be at the start of a line, without a label", dt,
+                    dt.raw().length());
             default -> addError("Directive not supported: ." + dt.name(), dt, dt.raw().length());
         }
     }
@@ -372,7 +386,7 @@ public final class Parser {
         final var token = cursor.peek();
         if (token instanceof final IntLiteralToken il) {
             cursor.advance();
-            return new ImmediateOperand(il.value());
+            return new ImmediateOperand(il.value(), il.isHexadecimal());
         }
         if (token instanceof final LabelReferenceToken lrt) {
             cursor.advance();
@@ -406,11 +420,11 @@ public final class Parser {
         switch (offsetToken) {
             case final IntLiteralToken ilt -> {
                 cursor.advance();
-                return parseMemoryWithBase(cursor, ilt.value(), null, ctx);
+                return parseMemoryWithBase(cursor, ilt, null, ctx);
             }
             case final LabelReferenceToken lrt -> {
                 cursor.advance();
-                return parseMemoryWithBase(cursor, 0, lrt.name(), ctx);
+                return parseMemoryWithBase(cursor, null, lrt.name(), ctx);
             }
             default -> {
                 addError("Expected memory offset (integer or label), got: " + offsetToken.raw(),
@@ -422,7 +436,7 @@ public final class Parser {
 
     private Operand parseMemoryWithBase(
             final Cursor cursor,
-            final int intOffset,
+            final IntLiteralToken intOffset,
             final String labelOffset,
             final Token ctx) {
 
@@ -448,7 +462,7 @@ public final class Parser {
 
         return labelOffset != null
                 ? new LabelMemoryOperand(labelOffset, baseReg)
-                : new MemoryOperand(intOffset, baseReg);
+                : new MemoryOperand(intOffset.value(), intOffset.isHexadecimal(), baseReg);
     }
 
     private boolean expectComma(final Cursor cursor, final Token ctx) {
@@ -547,14 +561,17 @@ public final class Parser {
     }
 
     private void addError(final String msg, final Token token, final int len) {
-        addDiagnostic(Diagnostic.Severity.ERROR, msg, token, len);
+        addDiagnostic(Diagnostic.Severity.ERROR, this.currentSourceId, msg, token, len);
     }
 
-    private void addDiagnostic(final Diagnostic.Severity severity, final String msg, final Token token, final int len) {
-        requireNonNull(severity);
-
-        this.diagnostics.add(new Diagnostic(Diagnostic.Stage.PARSING, severity, this.currentSourceId,
+    private void addDiagnostic(final Diagnostic.Severity severity, final UUID sourceId, final String msg,
+            final Token token, final int len) {
+        this.diagnostics.add(new Diagnostic(Diagnostic.Stage.PARSING, severity, sourceId,
                 new TextPosition(token.pos().line(), token.pos().column(), len), msg));
+    }
+
+    /// A label definition that waits for its instruction or data declaration.
+    private record Label(UUID sourceId, LabelDefinitionToken token) {
     }
 
     private static final class Cursor {

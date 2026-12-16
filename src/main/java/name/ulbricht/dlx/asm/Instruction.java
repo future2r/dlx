@@ -190,20 +190,20 @@ public enum Instruction {
     // I-format - conditional branches
     // -------------------------------------------------------------------------
 
-    /// Branch if equal to zero: if `rs1 == 0` then `PC = PC + offset`.
+    /// Branch if equal to zero: if `rs1 == 0` then `PC = PC + 4 + offset`.
     BEQZ("beqz", OperandFormat.RS_LABEL, OperationCode.BEQZ),
 
-    /// Branch if not equal to zero: if `rs1 != 0` then `PC = PC + offset`.
+    /// Branch if not equal to zero: if `rs1 != 0` then `PC = PC + 4 + offset`.
     BNEZ("bnez", OperandFormat.RS_LABEL, OperationCode.BNEZ),
 
     // -------------------------------------------------------------------------
     // J-format
     // -------------------------------------------------------------------------
 
-    /// Unconditional jump: `PC = PC + offset`.
+    /// Unconditional jump: `PC = PC + 4 + offset`.
     J("j", OperandFormat.LABEL, OperationCode.J),
 
-    /// Jump and link: `R31 = PC + 4; PC = PC + offset`.
+    /// Jump and link: `R31 = PC + 4; PC = PC + 4 + offset`.
     JAL("jal", OperandFormat.LABEL, OperationCode.JAL),
 
     // -------------------------------------------------------------------------
@@ -220,7 +220,8 @@ public enum Instruction {
     // Simulator-specific
     // -------------------------------------------------------------------------
 
-    /// Trap: `trap 0` halts the simulator.
+    /// Trap: `trap 0` halts the simulator, `trap 1` to `trap 3` print R4 as an
+    /// integer, a character or the address of a string.
     TRAP("trap", OperandFormat.IMM, OperationCode.TRAP);
 
     // -------------------------------------------------------------------------

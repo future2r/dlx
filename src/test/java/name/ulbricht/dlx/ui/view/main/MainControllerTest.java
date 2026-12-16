@@ -1,0 +1,456 @@
+package name.ulbricht.dlx.ui.view.main;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import javafx.application.ColorScheme;
+import javafx.application.Platform;
+import javafx.event.ActionEvent;
+import javafx.event.Event;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TreeTableRow;
+import javafx.scene.control.TreeTableView;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
+
+import jfx.incubator.scene.control.richtext.CodeArea;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import name.ulbricht.dlx.asm.lexer.Lexer;
+import name.ulbricht.dlx.asm.linker.Linker;
+import name.ulbricht.dlx.asm.parser.Parser;
+import name.ulbricht.dlx.config.ProcessorSpeed;
+import name.ulbricht.dlx.config.UserPreferences;
+import name.ulbricht.dlx.ui.FxToolkit;
+import name.ulbricht.dlx.ui.event.TextPositionEvent;
+import name.ulbricht.dlx.ui.i18n.Messages;
+import name.ulbricht.dlx.ui.view.ViewServices;
+import name.ulbricht.dlx.ui.view.editor.EditorView;
+import name.ulbricht.dlx.ui.view.outline.OutlineItem;
+import name.ulbricht.dlx.ui.view.outline.OutlineTreeTableRowFactory;
+import name.ulbricht.dlx.ui.view.outline.OutlineView;
+import name.ulbricht.dlx.ui.view.problems.ProblemsView;
+import name.ulbricht.dlx.util.TextPosition;
+
+@DisplayName("Main controller")
+final class MainControllerTest {
+
+    private static final String LOAD = "main.menu.build.compileAndLoad.text";
+    private static final String RUN = "main.menu.run.run.text";
+    private static final String PAUSE = "main.menu.run.pause.text";
+    private static final String STEP = "main.menu.run.step.text";
+    private static final String RESET = "main.menu.run.reset.text";
+    private static final String STOP = "main.menu.run.stop.text";
+    private static final String SAVE = "main.menu.file.save.text";
+
+    private static final String CHANGED = ".text\ntrap 0\n";
+    private static final String ENDLESS = ".text\naddi r4, r0, 7\nloop: trap 1\nj loop\n";
+
+    @TempDir
+    private Path dir;
+
+    @BeforeEach
+    void setUp() {
+        ViewServices.userPreferences().putProcessorSpeed(ProcessorSpeed.OFF);
+    }
+
+    @AfterEach
+    void tearDown() {
+        ViewServices.userPreferences().putProcessorSpeed(UserPreferences.DEFAULT_PROCESSOR_SPEED);
+    }
+
+    @Test
+    @DisplayName("the run actions follow the state of the processor")
+    void runActions() throws Exception {
+        final var window = open("endless.s", ENDLESS);
+        assertEquals(List.of(LOAD, RESET), enabled(window));
+
+        window.fire(LOAD);
+        assertEquals(List.of(LOAD, RUN, STEP, RESET), enabled(window));
+
+        window.fire(RUN);
+        assertEquals(List.of(PAUSE, STOP), enabled(window));
+
+        window.fire(PAUSE);
+        assertEquals(List.of(LOAD, RUN, STEP, RESET), enabled(window));
+
+        window.fire(RESET);
+        assertEquals(List.of(LOAD, RESET), enabled(window));
+    }
+
+    @Test
+    @DisplayName("a program that has ended cannot be continued")
+    void halted() throws Exception {
+        final var window = open("end.s", ".text\ntrap 0\n");
+        window.fire(LOAD);
+        window.fire(RUN);
+
+        MainWindow.waitUntil(window.controller()::isCanReset);
+
+        assertEquals(List.of(LOAD, RESET), enabled(window));
+    }
+
+    @Test
+    @DisplayName("stopping a program clears its output")
+    void stop() throws Exception {
+        final var window = open("endless.s", ENDLESS);
+        window.fire(LOAD);
+        window.fire(RUN);
+        MainWindow.waitUntil(() -> Boolean.valueOf(!ViewServices.console().snapshot().isEmpty()));
+
+        window.fire(STOP);
+
+        assertEquals("", ViewServices.console().snapshot());
+        assertEquals(List.of(LOAD, RESET), enabled(window));
+    }
+
+    @Test
+    @DisplayName("a changed program can be saved")
+    void save() throws Exception {
+        final var window = open("main.s", ".text\n");
+        assertFalse(window.isEnabled(SAVE));
+
+        edit(window);
+        assertTrue(window.isEnabled(SAVE));
+        window.fire(SAVE);
+
+        assertFalse(window.isEnabled(SAVE));
+        assertEquals(CHANGED, Files.readString(this.dir.resolve("main.s")));
+    }
+
+    @Test
+    @DisplayName("a problem in an included file opens this file at the position of the problem")
+    void showProblemOfInclude() throws Exception {
+        Files.writeString(this.dir.resolve("part.s"), ".text\n  ?\n");
+        final var window = open("main.s", ".include \"part.s\"\n");
+
+        FxToolkit.run(() -> showIncludedPosition(window));
+
+        FxToolkit.run(() -> {
+            assertEquals("part.s", editor(window).getName());
+            assertEquals(new TextPosition(1, 2), editor(window).getEditPosition());
+        });
+    }
+
+    @Test
+    @DisplayName("the caret stays where it is if the included file cannot be opened")
+    void showProblemOfMissingInclude() throws Exception {
+        final var part = Files.writeString(this.dir.resolve("part.s"), ".text\n  ?\n");
+        final var window = open("main.s", ".include \"part.s\"\n\n   \n");
+        final var position = FxToolkit.call(() -> editor(window).getEditPosition());
+        Files.delete(part);
+        FxToolkit.run(() -> {
+            // Runs while the error message is shown
+            Platform.runLater(() -> List.copyOf(Window.getWindows()).forEach(dialog -> ((Stage) dialog).close()));
+            showIncludedPosition(window);
+        });
+
+        FxToolkit.run(() -> {
+            assertEquals("main.s", editor(window).getName());
+            assertEquals(position, editor(window).getEditPosition());
+        });
+    }
+
+    @Test
+    @DisplayName("an underscore in the name of a recent file is shown")
+    void recentFile() throws Exception {
+        final var window = open("my_program.s", ".text\n");
+
+        FxToolkit.run(() -> {
+            assertFalse(window.recentFile().isMnemonicParsing());
+            assertTrue(window.recentFile().getText().endsWith("my_program.s"));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    @DisplayName("a recent file that cannot be opened is removed only if it does not exist")
+    void unreadableRecentFile(final boolean exists) throws Exception {
+        final var window = open("main.s", ".text\n");
+        final var file = this.dir.resolve("other.s");
+        if (exists) {
+            Files.write(file, new byte[] { (byte) 0xFC });
+        }
+        ViewServices.userPreferences().addRecentFile(file);
+
+        FxToolkit.run(() -> Platform.runLater(() -> window.recentFile().fire()));
+
+        MainWindow.waitUntil(() -> Boolean.valueOf(closeMessage("main.open.error")));
+        assertEquals(Boolean.valueOf(exists),
+                Boolean.valueOf(ViewServices.userPreferences().getRecentFiles().contains(file)));
+    }
+
+    @Test
+    @DisplayName("typing leaves no messages in the log at the default level")
+    void quietTyping() throws Exception {
+        final var window = open("main.s", ".text\n.include\nadd r1 r2\n\"\n");
+
+        try (var lexer = new LogCapture(Lexer.class);
+                var linker = new LogCapture(Linker.class);
+                var parser = new LogCapture(Parser.class)) {
+            edit(window);
+
+            for (final var capture : List.of(lexer, linker, parser)) {
+                assertFalse(capture.messages().isEmpty());
+                assertEquals(List.of(),
+                        capture.messages().stream().filter(message -> !message.startsWith("FINE ")).toList());
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "YES, true, true", "NO, true, false", "CANCEL_CLOSE, false, false" })
+    @DisplayName("closing a changed program saves it, discards the change or is cancelled")
+    void unsavedChange(final ButtonBar.ButtonData answer, final boolean closes, final boolean saves)
+            throws Exception {
+        final var window = open("main.s", ".text\n");
+        edit(window);
+
+        FxToolkit.run(() -> {
+            answerDialog(answer);
+            final var event = new Event(Tab.TAB_CLOSE_REQUEST_EVENT);
+            editorTab(window).getOnCloseRequest().handle(event);
+            assertEquals(Boolean.valueOf(!closes), Boolean.valueOf(event.isConsumed()));
+        });
+
+        assertEquals(saves ? CHANGED : ".text\n", Files.readString(this.dir.resolve("main.s")));
+    }
+
+    @Test
+    @DisplayName("the window stays open if a changed program is not saved")
+    void unsavedChangeOnExit() throws Exception {
+        final var window = open("main.s", ".text\n");
+        FxToolkit.run(() -> assertFalse(closeRequest(window).isConsumed()));
+        edit(window);
+
+        FxToolkit.run(() -> {
+            answerDialog(ButtonBar.ButtonData.CANCEL_CLOSE);
+            assertTrue(closeRequest(window).isConsumed());
+        });
+    }
+
+    @Test
+    @DisplayName("a program that cannot be saved stays open and changed")
+    void saveFails() throws Exception {
+        final var window = open("main.s", ".text\n");
+        edit(window);
+        // A folder with the name of the file
+        Files.delete(this.dir.resolve("main.s"));
+        Files.createDirectory(this.dir.resolve("main.s"));
+
+        FxToolkit.run(() -> {
+            answerDialog(ButtonBar.ButtonData.YES);
+            // The error message follows the question
+            Platform.runLater(() -> answerDialog(ButtonBar.ButtonData.OK_DONE));
+            assertTrue(closeRequest(window).isConsumed());
+        });
+
+        assertTrue(window.isEnabled(SAVE));
+    }
+
+    @Test
+    @DisplayName("an element of an included file in the outline opens this file")
+    void showOutlineOfInclude() throws Exception {
+        Files.writeString(this.dir.resolve("part.s"), ".data\n  msg: .word 1\n");
+        final var window = open("main.s", ".include \"part.s\"\n\n\n");
+
+        FxToolkit.run(() -> activateFirstData(window));
+
+        FxToolkit.run(() -> {
+            assertEquals("part.s", editor(window).getName());
+            assertEquals(1, editor(window).getEditPosition().line());
+        });
+    }
+
+    /// Activates the row of the first data element in the outline.
+    @SuppressWarnings("unchecked")
+    private static void activateFirstData(final MainWindow window) {
+        final var outline = view(window, OutlineView.class);
+        final var tree = (TreeTableView<OutlineItem>) outline.getRoot().lookup("#structureTreeTableView");
+        final var row = new TreeTableRow<OutlineItem>();
+        row.updateTreeItem(tree.getRoot().getChildren().getLast().getChildren().getFirst());
+        ((OutlineTreeTableRowFactory) tree.getRowFactory()).getOnAction().handle(new ActionEvent(row, row));
+    }
+
+    private static WindowEvent closeRequest(final MainWindow window) {
+        final var event = new WindowEvent(new Stage(), WindowEvent.WINDOW_CLOSE_REQUEST);
+        window.controller().windowCloseRequest(event);
+        return event;
+    }
+
+    /// Presses a button of the dialog that the current action opens.
+    private static void answerDialog(final ButtonBar.ButtonData answer) {
+        Platform.runLater(() -> {
+            final var dialog = (DialogPane) Window.getWindows().getLast().getScene().getRoot();
+            final var type = dialog.getButtonTypes().stream()
+                    .filter(button -> button.getButtonData() == answer)
+                    .findFirst().orElseThrow();
+            ((Button) dialog.lookupButton(type)).fire();
+        });
+    }
+
+    private static void edit(final MainWindow window) throws Exception {
+        FxToolkit.run(() -> ((CodeArea) editor(window).getRoot().getChildrenUnmodifiable().getFirst())
+                .appendText("trap 0\n"));
+    }
+
+    @Test
+    @DisplayName("a new program is closed without a question until it is edited")
+    void newProgram() throws Exception {
+        final var window = open("main.s", ".text\n");
+        window.fire("main.menu.file.new.text");
+
+        FxToolkit.run(() -> assertFalse(closeRequest(window).isConsumed()));
+        assertFalse(window.isEnabled(SAVE));
+
+        edit(window);
+        assertTrue(window.isEnabled(SAVE));
+    }
+
+    @Test
+    @DisplayName("an unchanged program can be saved under another name")
+    void saveAs() throws Exception {
+        final var window = open("main.s", ".text\n");
+        final var copy = this.dir.resolve("copy.s");
+        assertTrue(window.isEnabled("main.menu.file.saveAs.text"));
+
+        FxToolkit.run(() -> assertTrue(window.controller().saveEditorAs(editor(window), copy)));
+
+        assertEquals(".text\n", Files.readString(copy));
+        assertEquals(copy, ViewServices.userPreferences().getRecentFiles().getFirst());
+    }
+
+    @Test
+    @DisplayName("a program is not saved onto a file that is open in another editor")
+    void saveAsOpenFile() throws Exception {
+        final var window = open("main.s", ".text\n");
+        final var main = this.dir.resolve("main.s");
+        window.fire("main.menu.file.new.text");
+
+        FxToolkit.run(() -> {
+            answerDialog(ButtonBar.ButtonData.OK_DONE);
+            assertFalse(window.controller().saveEditorAs(editor(window), main));
+            assertNull(editor(window).getViewModel().getFile());
+        });
+
+        assertEquals(".text\n", Files.readString(main));
+    }
+
+    @Test
+    @DisplayName("a program that fails is reported in a message")
+    void failingProgram() throws Exception {
+        final var window = open("main.s", ".text\nlw r1, -4(r0)\ntrap 0\n");
+        window.fire(LOAD);
+
+        window.fire(RUN);
+
+        MainWindow.waitUntil(() -> Boolean.valueOf(closeMessage("main.run.error")));
+        assertTrue(window.isEnabled(RUN));
+    }
+
+    @Test
+    @DisplayName("a program that does not fit into the memory is reported in a message")
+    void tooLargeProgram() throws Exception {
+        final var window = open("main.s", ".data\n.space 0x10000\n.text\ntrap 0\n");
+
+        FxToolkit.run(() -> Platform.runLater(() -> window.menuItem(LOAD).fire()));
+
+        MainWindow.waitUntil(() -> Boolean.valueOf(closeMessage("main.load.error")));
+        assertFalse(window.isEnabled(RUN));
+    }
+
+    @Test
+    @DisplayName("the window follows a change of the color scheme until it is hidden")
+    void colorScheme() throws Exception {
+        final var window = open("main.s", ".text\n");
+        final var stage = FxToolkit.call(() -> {
+            final var newStage = new Stage();
+            newStage.setScene(window.scene());
+            window.controller().windowShown(new WindowEvent(newStage, WindowEvent.WINDOW_SHOWN));
+            return newStage;
+        });
+
+        // The automatic theme takes its value from the system, here it is set directly
+        FxToolkit.run(() -> window.scene().getPreferences().setColorScheme(ColorScheme.DARK));
+        FxToolkit.run(() -> assertTrue(window.scene().getStylesheets().getFirst().endsWith("dark.css")));
+        FxToolkit.run(() -> window.scene().getPreferences().setColorScheme(ColorScheme.LIGHT));
+        FxToolkit.run(() -> assertTrue(window.scene().getStylesheets().getFirst().endsWith("light.css")));
+
+        FxToolkit.run(() -> {
+            window.controller().windowHiding(new WindowEvent(stage, WindowEvent.WINDOW_HIDING));
+            window.scene().getPreferences().setColorScheme(ColorScheme.DARK);
+            assertTrue(window.scene().getStylesheets().getFirst().endsWith("light.css"));
+        });
+    }
+
+    /// Closes the message that starts with the text of the given key.
+    ///
+    /// @return whether the message was shown
+    private static boolean closeMessage(final String key) {
+        final var text = Messages.getString(key).replace("%s", "");
+        return List.copyOf(Window.getWindows()).stream()
+                .filter(shown -> shown.getScene().getRoot() instanceof final DialogPane dialog
+                        && dialog.getContentText().startsWith(text))
+                .peek(shown -> ((Stage) shown).close())
+                .count() > 0;
+    }
+
+    private MainWindow open(final String fileName, final String source) throws Exception {
+        return new MainWindow(Files.writeString(this.dir.resolve(fileName), source));
+    }
+
+    private static List<String> enabled(final MainWindow window) throws Exception {
+        final var enabled = new ArrayList<String>();
+        for (final var key : List.of(LOAD, RUN, PAUSE, STEP, RESET, STOP)) {
+            if (window.isEnabled(key)) {
+                enabled.add(key);
+            }
+        }
+        return enabled;
+    }
+
+    /// {@return the selected editor tab}
+    private static Tab editorTab(final MainWindow window) {
+        return window.tabs()
+                .filter(tab -> tab.isSelected() && tab.getUserData() instanceof EditorView)
+                .findFirst().orElseThrow();
+    }
+
+    /// {@return the view of the selected editor tab}
+    private static EditorView editor(final MainWindow window) {
+        return (EditorView) editorTab(window).getUserData();
+    }
+
+    private static <T> T view(final MainWindow window, final Class<T> type) {
+        return window.tabs()
+                .map(Tab::getUserData)
+                .filter(type::isInstance)
+                .map(type::cast)
+                .findFirst().orElseThrow();
+    }
+
+    private static void showIncludedPosition(final MainWindow window) {
+        final var origin = editor(window).getViewModel().includedOriginsProperty().get().getFirst();
+        view(window, ProblemsView.class).getOnTextPosition()
+                .handle(new TextPositionEvent(new TextPosition(1, 2), origin.id()));
+    }
+}

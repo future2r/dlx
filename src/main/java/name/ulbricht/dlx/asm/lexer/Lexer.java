@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import name.ulbricht.dlx.asm.Diagnostic;
@@ -69,7 +70,7 @@ public final class Lexer {
         requireNonNull(id);
         requireNonNull(lines);
 
-        LOG.log(System.Logger.Level.INFO, "Starting lexing of program " + id + ".");
+        LOG.log(System.Logger.Level.DEBUG, "Starting lexing of program " + id + ".");
 
         this.sourceId = id;
 
@@ -84,13 +85,13 @@ public final class Lexer {
         final var errorCount = allDiagnostics.stream()
                 .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
         if (errorCount == 0) {
-            LOG.log(System.Logger.Level.INFO, "Lexing of program " + id + " completed successfully.");
+            LOG.log(System.Logger.Level.DEBUG, "Lexing of program " + id + " completed successfully.");
         } else {
-            LOG.log(System.Logger.Level.WARNING,
+            LOG.log(System.Logger.Level.DEBUG,
                     "Lexing of program " + id + " completed with " + errorCount + " error(s).");
         }
 
-        return new TokenizedProgram(id, List.copyOf(allTokens), List.copyOf(allDiagnostics));
+        return new TokenizedProgram(id, allTokens, allDiagnostics);
     }
 
     private void scanLine() {
@@ -208,7 +209,7 @@ public final class Lexer {
             this.pos++;
         }
         final var raw = this.src.substring(start, this.pos);
-        final var name = raw.substring(1).toLowerCase(); // strip dot, normalise
+        final var name = raw.substring(1).toLowerCase(Locale.ROOT); // strip dot, normalise
 
         if (Directive.isKnown(name)) {
             emit(new DirectiveToken(new TextPosition(this.line, start), raw, name));
@@ -242,14 +243,21 @@ public final class Lexer {
         final var raw = this.src.substring(start, this.pos);
 
         try {
-            final var value = hex
-                    ? Integer.parseInt(raw.substring(2), 16) // strip 0x
-                    : Integer.parseInt(raw);
+            final var value = hex ? parseHex(raw) : Integer.parseInt(raw);
             emit(new IntLiteralToken(new TextPosition(this.line, start), raw, value));
         } catch (NumberFormatException _) {
             addError("Invalid number '" + raw + "'", start, raw.length());
             emit(new UnknownToken(new TextPosition(this.line, start), raw));
         }
+    }
+
+    /// Parses a hexadecimal literal with an optional sign. Without a minus sign
+    /// the full unsigned 32-bit range is valid, so `0xFFFFFFFF` is -1.
+    private static int parseHex(final String raw) {
+        final var digits = raw.substring(raw.indexOf('0') + 2); // strip sign and 0x
+        return raw.startsWith("-")
+                ? Integer.parseInt("-" + digits, 16)
+                : Integer.parseUnsignedInt(digits, 16);
     }
 
     private void scanString(final int start) {
@@ -299,28 +307,25 @@ public final class Lexer {
         }
 
         final var raw = this.src.substring(start, this.pos);
-        final var lower = raw.toLowerCase();
+        final var lower = raw.toLowerCase(Locale.ROOT);
         final var isLabel = this.pos < this.src.length() && this.src.charAt(this.pos) == ':';
 
         if (isLabel) {
             this.pos++; // consume ':'
             final var rawWithColon = this.src.substring(start, this.pos);
             emit(new LabelDefinitionToken(new TextPosition(this.line, start), rawWithColon, lower));
+            if (registerNumber(lower) >= 0 || Instruction.isKnown(lower)) {
+                addDiagnostic(Diagnostic.Severity.WARNING, "Label '" + raw
+                        + "' cannot be used: it has the name of a register or an instruction", start, raw.length());
+            }
             return;
         }
 
         // Register? r0..r31
-        if (lower.length() >= 2 && lower.charAt(0) == 'r'
-                && isAllDigits(lower, 1)) {
-            try {
-                final var num = Integer.parseInt(lower.substring(1));
-                if (num >= 0 && num <= 31) {
-                    emit(new RegisterToken(new TextPosition(this.line, start), raw, num));
-                    return;
-                }
-            } catch (NumberFormatException _) {
-                // Shouldn't happen since we checked isAllDigits, but just in case
-            }
+        final var register = registerNumber(lower);
+        if (register >= 0) {
+            emit(new RegisterToken(new TextPosition(this.line, start), raw, register));
+            return;
         }
 
         // Instruction?
@@ -333,6 +338,20 @@ public final class Lexer {
         emit(new LabelReferenceToken(new TextPosition(this.line, start), raw, lower));
     }
 
+    /// {@return the number of the register with the given lowercase name, or -1 if there is
+    /// none}
+    private static int registerNumber(final String name) {
+        if (name.length() < 2 || name.charAt(0) != 'r' || !isAllDigits(name, 1)) {
+            return -1;
+        }
+        try {
+            final var number = Integer.parseInt(name.substring(1));
+            return number <= 31 ? number : -1;
+        } catch (NumberFormatException _) {
+            return -1; // more digits than an integer has
+        }
+    }
+
     private void emit(final Token t) {
         this.tokens.add(t);
     }
@@ -341,9 +360,8 @@ public final class Lexer {
         addDiagnostic(Diagnostic.Severity.ERROR, msg, col, length);
     }
 
-    private void addDiagnostic(final Diagnostic.Severity severity, final String msg, final int col, final int length) {
-        requireNonNull(severity);
-
+    private void addDiagnostic(final Diagnostic.Severity severity, final String msg, final int col,
+            final int length) {
         this.diagnostics.add(new Diagnostic(Diagnostic.Stage.LEXING, severity, this.sourceId,
                 new TextPosition(this.line, col, length), msg));
     }

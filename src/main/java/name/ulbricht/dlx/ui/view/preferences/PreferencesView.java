@@ -2,6 +2,8 @@ package name.ulbricht.dlx.ui.view.preferences;
 
 import static java.util.Objects.requireNonNull;
 
+import java.util.Locale;
+
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.control.ButtonBar;
@@ -41,7 +43,7 @@ public final class PreferencesView implements View<DialogPane, PreferencesViewMo
         return new StringConverter<>() {
             @Override
             public String toString(final ProcessorSpeed speed) {
-                final var pattern = Messages.getString("processorSpeed." + speed.name().toLowerCase());
+                final var pattern = Messages.getString("processorSpeed." + speed.name().toLowerCase(Locale.ROOT));
                 return pattern.formatted(formatDuration(speed));
             }
 
@@ -65,7 +67,7 @@ public final class PreferencesView implements View<DialogPane, PreferencesViewMo
         return new StringConverter<>() {
             @Override
             public String toString(final MemorySize size) {
-                final var pattern = Messages.getString("memorySize." + size.name().toLowerCase());
+                final var pattern = Messages.getString("memorySize." + size.name().toLowerCase(Locale.ROOT));
                 return pattern.formatted(FormatUtil.formatBytes(size.sizeInBytes()));
             }
 
@@ -81,7 +83,7 @@ public final class PreferencesView implements View<DialogPane, PreferencesViewMo
         return new StringConverter<>() {
             @Override
             public String toString(final Theme theme) {
-                return Messages.getString("theme." + theme.name().toLowerCase());
+                return Messages.getString("theme." + theme.name().toLowerCase(Locale.ROOT));
             }
 
             @Override
@@ -96,7 +98,7 @@ public final class PreferencesView implements View<DialogPane, PreferencesViewMo
         return new StringConverter<>() {
             @Override
             public String toString(final System.Logger.Level level) {
-                return Messages.getString("logLevel.system." + level.name().toLowerCase());
+                return Messages.getString("logLevel.system." + level.name().toLowerCase(Locale.ROOT));
             }
 
             @Override

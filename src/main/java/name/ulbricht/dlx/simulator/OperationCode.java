@@ -35,8 +35,8 @@ public enum OperationCode {
 
     /// Unconditional jump (J-format, 0x02).
     ///
-    /// The sign-extended 26-bit distance is added to the address of this
-    /// instruction to obtain the jump target. The processor does **not**
+    /// The sign-extended 26-bit distance is added to the address of the
+    /// next instruction (`PC + 4`) to obtain the jump target. The processor does **not**
     /// save a return address.
     J(0x02),
 
@@ -54,13 +54,13 @@ public enum OperationCode {
     /// Branch if equal to zero (I-format, 0x04).
     ///
     /// If `rs1 == 0` the branch is taken; the target address is
-    /// `PC + sign_extend(imm16)`. No register is written.
+    /// `PC + 4 + sign_extend(imm16)`. No register is written.
     BEQZ(0x04),
 
     /// Branch if not equal to zero (I-format, 0x05).
     ///
     /// If `rs1 != 0` the branch is taken; the target address is
-    /// `PC + sign_extend(imm16)`. No register is written.
+    /// `PC + 4 + sign_extend(imm16)`. No register is written.
     BNEZ(0x05),
 
     // -------------------------------------------------------------------------
@@ -116,8 +116,8 @@ public enum OperationCode {
     /// Typically paired with [#ORI] to load a full 32-bit constant:
     ///
     /// ```asm
-    /// LHI  R1, #0x1234    ; R1 = 0x12340000
-    /// ORI  R1, R1, #0x5678 ; R1 = 0x12345678
+    /// LHI  R1, 0x1234    ; R1 = 0x12340000
+    /// ORI  R1, R1, 0x5678 ; R1 = 0x12345678
     /// ```
     LHI(0x0F),
 
@@ -248,7 +248,7 @@ public enum OperationCode {
     ///
     /// The 16-bit immediate selects the trap number. `trap 0` halts the
     /// simulator once the instruction retires through the WB stage. Other
-    /// trap numbers are reserved for future use.
+    /// trap numbers are passed to the registered [TrapListener]s.
     TRAP(0x3F);
 
     // -------------------------------------------------------------------------
@@ -268,6 +268,15 @@ public enum OperationCode {
     /// instruction word}
     public int code() {
         return this.code;
+    }
+
+    /// Tests for the three store opcodes (`SB`, `SH`, `SW`). Their `rd` field is a source
+    /// register.
+    ///
+    /// @param code the 6-bit opcode value, which may also be an unassigned one
+    /// @return whether it is a store
+    static boolean isStore(final int code) {
+        return code == SB.code || code == SH.code || code == SW.code;
     }
 
     private static final int MAX_CODE = 0b11_1111; // 6 bits

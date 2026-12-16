@@ -16,16 +16,14 @@ package name.ulbricht.dlx.simulator;
 ///
 /// ## NOP encoding
 /// `func = 0x00` together with all register fields set to zero produces the
-/// canonical NOP:  `SLL R0, R0, 0`. Because R0 is hardwired to zero, the
-/// shift has no observable effect. [#NOP] is therefore defined as a
-/// dedicated constant for clarity, even though it shares its numeric value
-/// with `SLL`.
+/// canonical NOP. It has a function code of its own ([#NOP]), so an all-zero
+/// instruction word is a valid instruction without any effect.
 public enum FunctionCode {
 
     /// No-operation (0x00).
     ///
-    /// Encoded as `SLL R0, R0, 0` - a shift of zero into the immutable
-    /// zero register. The control unit maps this to a bubble
+    /// Encoded as an all-zero instruction word. The control unit maps this to a
+    /// bubble
     /// ([ControlSignals#NOP][name.ulbricht.dlx.simulator.ControlSignals#NOP])
     /// with `regWrite = false` so no register is written.
     NOP(0x00),

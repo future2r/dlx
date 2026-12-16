@@ -50,8 +50,8 @@ public interface ReadOnlyMemory {
 
     /// {@return a 32-bit word from `addr`}
     ///
-    /// @param addr the byte address of the most-significant byte; must be a valid
-    ///             address with at least 4 bytes remaining
+    /// @param addr the byte address of the most-significant byte; must be a
+    ///             multiple of 4 with at least 4 bytes remaining
     int loadWord(int addr);
 
     /// {@return a 32-bit zero-extended byte from `addr`}

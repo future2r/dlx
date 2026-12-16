@@ -24,9 +24,9 @@ import static java.util.Objects.requireNonNull;
 /// ## Ordering inside a clock cycle
 /// The [CPU][name.ulbricht.dlx.simulator.CPU] calls `execute` as the very first
 /// stage operation each cycle (before IF, ID, EX, MEM are computed). This means
-/// WB reads the MEM/WB latch snapshot from the **previous** cycle and its write
-/// is visible to the register file only for future cycles - consistent with the
-/// edge-triggered flip-flop model used throughout the simulator.
+/// WB reads the MEM/WB latch snapshot from the **previous** cycle, and ID already
+/// reads the written value in the **same** cycle - as in hardware that writes the
+/// register file in the first half of a cycle and reads it in the second half.
 final class WriteBackStage {
 
     /// Private constructor - this class is not instantiable.

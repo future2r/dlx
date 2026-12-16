@@ -52,9 +52,8 @@ public final class MainView implements View<Parent, MainViewModel> {
         stage.setMinHeight(400);
         stage.titleProperty().bind(view.titleProperty());
 
-        ViewServices.userPreferences().getStageState(STAGE_ID)
-                .ifPresentOrElse(state -> Platform.runLater(() -> Stages.restoreStageState(stage, state)),
-                        () -> stage.centerOnScreen());
+        final var state = ViewServices.userPreferences().getStageState(STAGE_ID);
+        Platform.runLater(() -> Stages.restoreStageState(stage, state));
 
         // Forward window events to the controller
         stage.addEventHandler(WindowEvent.WINDOW_SHOWN, controller::windowShown);

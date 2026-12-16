@@ -12,15 +12,18 @@ import javafx.beans.property.ReadOnlyListWrapper;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.util.Subscription;
 import name.ulbricht.dlx.simulator.Access;
 import name.ulbricht.dlx.simulator.CPU;
 import name.ulbricht.dlx.simulator.CycleListener;
 import name.ulbricht.dlx.simulator.RegisterAccessListener;
+import name.ulbricht.dlx.ui.view.ProcessorUpdates;
 
 /// View model for the registers view.
-public final class RegistersViewModel implements CycleListener, RegisterAccessListener {
+public final class RegistersViewModel {
 
     private final Executor uiExecutor;
+    private Subscription processorSubscription = Subscription.EMPTY;
 
     private final ObjectProperty<CPU> processor = new SimpleObjectProperty<>();
 
@@ -28,13 +31,13 @@ public final class RegistersViewModel implements CycleListener, RegisterAccessLi
     private final ReadOnlyListWrapper<RegisterItem> registers = new ReadOnlyListWrapper<>(FXCollections
             .unmodifiableObservableList(this.modifiableRegisters));
 
-    /// Creates a new internals view model instance.
+    /// Creates a new registers view model instance.
     ///
     /// @param uiExecutor the executor to use for UI updates, must not be `null`
     public RegistersViewModel(@NamedArg("uiExecutor") final Executor uiExecutor) {
         this.uiExecutor = requireNonNull(uiExecutor);
 
-        this.processor.subscribe(this::processorChanged);
+        this.processor.subscribe((_, newProcessor) -> processorChanged(newProcessor));
     }
 
     /// {@return a property representing the current processor}
@@ -64,32 +67,34 @@ public final class RegistersViewModel implements CycleListener, RegisterAccessLi
         return registersProperty().get();
     }
 
-    private void processorChanged(final CPU oldProcessor, final CPU newProcessor) {
-        if (oldProcessor != null) {
-            oldProcessor.removeCycleListener(this);
-            oldProcessor.getRegisters().removeAccessListener(this);
-        }
+    private void processorChanged(final CPU newProcessor) {
+        this.processorSubscription.unsubscribe();
+        this.processorSubscription = Subscription.EMPTY;
 
         this.modifiableRegisters.clear();
 
         if (newProcessor != null) {
+            // First the listener, then the values: the processor may be running
+            final var updates = new ProcessorUpdates(this.uiExecutor);
+            final CycleListener cycleListener = cycle -> cycleChanged(cycle, updates);
+            final RegisterAccessListener accessListener = access -> updates
+                    .execute(() -> updateRegisterAccess(access));
+            newProcessor.addCycleListener(cycleListener);
+            newProcessor.getRegisters().addAccessListener(accessListener);
+            this.processorSubscription = () -> {
+                updates.stop();
+                newProcessor.removeCycleListener(cycleListener);
+                newProcessor.getRegisters().removeAccessListener(accessListener);
+            };
+
             final var registerValues = newProcessor.getRegisters().snapshot();
             for (var i = 0; i < registerValues.length; i++) {
                 this.modifiableRegisters.add(new RegisterItem(i, registerValues[i]));
             }
-
-            newProcessor.addCycleListener(this);
-            newProcessor.getRegisters().addAccessListener(this);
         }
     }
 
-    @Override
-    public void registerAccessed(final RegisterAccess access) {
-        // This event may be originated from a different thread
-        this.uiExecutor.execute(() -> updateRegisterAccess(access));
-    }
-
-    private void updateRegisterAccess(final RegisterAccess access) {
+    void updateRegisterAccess(final RegisterAccessListener.RegisterAccess access) {
         final var index = access.index();
         final var item = getRegisters().get(index);
         switch (access.type()) {
@@ -102,12 +107,12 @@ public final class RegistersViewModel implements CycleListener, RegisterAccessLi
         }
     }
 
-    @Override
-    public void onCycle(final CycleListener.Cycle cycle) {
+    // Called by the thread that runs the processor
+    private void cycleChanged(final CycleListener.Cycle cycle, final ProcessorUpdates updates) {
         // Fires before any stage runs — queue the clear so it arrives on the FX
         // thread before this cycle's access-highlight events.
         if (cycle.state() == CycleListener.CycleState.START) {
-            this.uiExecutor.execute(this::clearRegisterAccess);
+            updates.execute(this::clearRegisterAccess);
         }
     }
 

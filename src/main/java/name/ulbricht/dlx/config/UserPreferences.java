@@ -94,33 +94,10 @@ public final class UserPreferences {
         this.listeners.computeIfAbsent(name, _ -> new ArrayList<>()).add(listener);
     }
 
-    /// Removes a preference change listener.
-    ///
-    /// @param <T>      the type of the preference value
-    /// @param name     the name of the preference, must not be `null`
-    /// @param listener the listener to remove, must not be `null`
-    public synchronized <T> void removePreferenceChangeListener(final String name, final Consumer<T> listener) {
-        requireNonNull(name);
-        requireNonNull(listener);
-
-        Optional.ofNullable(this.listeners.get(name)).ifPresent(list -> {
-            list.remove(listener);
-            if (list.isEmpty()) {
-                this.listeners.remove(name);
-            }
-        });
-    }
-
     private <T> void notifyPreferenceChangeListeners(final String name, final T newValue) {
         final List<Consumer<?>> currentListeners;
-        synchronized (this.listeners) {
-            if (this.listeners.isEmpty()) {
-                return;
-            }
-            currentListeners = this.listeners.get(name);
-            if (currentListeners == null || currentListeners.isEmpty()) {
-                return;
-            }
+        synchronized (this) {
+            currentListeners = List.copyOf(this.listeners.getOrDefault(name, List.of()));
         }
 
         currentListeners.forEach(listener -> {
@@ -172,7 +149,7 @@ public final class UserPreferences {
         notifyPreferenceChangeListeners(PROCESSOR_SPEED_PROPERTY, getProcessorSpeed());
     }
 
-    /// {@return the theme, or [Theme#LIGHT] if not set or invalid.}
+    /// {@return the theme, or [Theme#AUTO] if not set or invalid.}
     public Theme getTheme() {
         return getEnumValue(THEME_KEY, Theme.class, () -> DEFAULT_THEME);
     }
@@ -242,15 +219,16 @@ public final class UserPreferences {
     /// Returns the saved stage state for the given stage identifier.
     ///
     /// @param stageId identifies the stage, must not be `null`
-    /// @return the saved stage state, or an empty optional if not previously saved
-    public Optional<StageState> getStageState(final String stageId) {
+    /// @return the saved stage state; if not previously saved, a normal state whose
+    ///         position and size are [StageState#UNDEFINED]
+    public StageState getStageState(final String stageId) {
         requireNonNull(stageId);
 
         final var node = this.preferences.node(STAGES_NODE).node(stageId);
         final var maximized = node.getBoolean(STAGE_MAXIMIZED_KEY, false);
 
         if (maximized) {
-            return Optional.of(StageState.ofMaximized());
+            return StageState.ofMaximized();
         }
 
         final var x = node.getInt(STAGE_X_KEY, StageState.UNDEFINED);
@@ -258,7 +236,7 @@ public final class UserPreferences {
         final var width = node.getInt(STAGE_WIDTH_KEY, StageState.UNDEFINED);
         final var height = node.getInt(STAGE_HEIGHT_KEY, StageState.UNDEFINED);
 
-        return Optional.of(StageState.ofNormal(x, y, width, height));
+        return StageState.ofNormal(x, y, width, height);
     }
 
     /// Save the stage state for the given stage identifier, or remove the sub node

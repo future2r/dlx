@@ -10,6 +10,13 @@ import java.util.List;
 /// calling thread (typically the simulation thread).
 public final class Console {
 
+    /// The maximum length of the output. When it is exceeded, the oldest output is removed.
+    public static final int MAX_LENGTH = 100_000;
+
+    /// The length that is kept then. It is shorter than the maximum, so that not every
+    /// further output removes something.
+    private static final int KEPT_LENGTH = 90_000;
+
     private final StringBuilder buffer = new StringBuilder();
 
     private final List<ConsoleListener> listeners = new ArrayList<>();
@@ -24,8 +31,11 @@ public final class Console {
     public void append(final String text) {
         synchronized (this.buffer) {
             this.buffer.append(text);
+            if (this.buffer.length() > MAX_LENGTH) {
+                this.buffer.delete(0, this.buffer.length() - KEPT_LENGTH);
+            }
         }
-        notifyListeners(new Change(text, false));
+        notifyListeners();
     }
 
     /// Clears all console output and notifies listeners.
@@ -36,10 +46,10 @@ public final class Console {
             }
             this.buffer.setLength(0);
         }
-        notifyListeners(new Change("", true));
+        notifyListeners();
     }
 
-    /// {@return the full console text}
+    /// {@return the current console text}
     public String snapshot() {
         synchronized (this.buffer) {
             return this.buffer.toString();
@@ -60,7 +70,7 @@ public final class Console {
         this.listeners.remove(listener);
     }
 
-    private void notifyListeners(final Change change) {
+    private void notifyListeners() {
         final List<ConsoleListener> currentListeners;
         synchronized (this) {
             if (this.listeners.isEmpty()) {
@@ -68,23 +78,14 @@ public final class Console {
             }
             currentListeners = List.copyOf(this.listeners);
         }
-        currentListeners.forEach(listener -> listener.consoleChanged(change));
+        currentListeners.forEach(ConsoleListener::consoleChanged);
     }
 
-    /// Listener for incremental changes to the console output.
+    /// Listener for changes of the console output.
     @FunctionalInterface
     public interface ConsoleListener {
 
         /// Called when console output was appended or cleared.
-        ///
-        /// @param change the change payload
-        void consoleChanged(Change change);
-    }
-
-    /// Change payload describing a console modification.
-    ///
-    /// @param appended the appended text, or empty if cleared
-    /// @param cleared  `true` if the console was cleared
-    public record Change(String appended, boolean cleared) {
+        void consoleChanged();
     }
 }

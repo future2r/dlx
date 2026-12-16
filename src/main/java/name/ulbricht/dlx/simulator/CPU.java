@@ -25,16 +25,15 @@ import java.util.List;
 ///
 /// ## Stage evaluation order inside `step()`
 /// Although the stages are conceptually parallel, the Java implementation must
-/// call them sequentially. The order is chosen so that later-stage results (MEM,
-/// WB) are computed first and are available as forwarding sources when EX runs:
+/// call them sequentially. WB runs first, so that ID reads the registers after they
+/// have been written:
 ///
 /// ```
 /// WB  → MEM → EX → ID → IF
 /// ```
 ///
-/// This means `newMemWb` (computed by MEM) is passed directly to EX as the
-/// MEM/WB forwarding source, reflecting the behaviour of real hardware where the
-/// MEM stage completes slightly before EX needs its result.
+/// EX forwards from the current (pre-commit) EX/MEM and MEM/WB latches, not from the
+/// new values computed in the same cycle.
 ///
 /// ## Hazard handling
 ///
@@ -54,10 +53,11 @@ import java.util.List;
 /// [ExecuteStage]. No stall is needed.
 ///
 /// ### Trap flush
-/// When a trap reaches the EX stage, the IF/ID and ID/EX latches are flushed
-/// with bubbles. This prevents instructions fetched from beyond the program end
-/// from advancing into MEM, where a spurious load or store (decoded from
-/// uninitialised memory) could cause out-of-bounds access or data corruption.
+/// When a trap reaches the EX stage, no further instruction is fetched and the
+/// IF/ID latch is flushed with a bubble. The instruction that was already
+/// fetched still advances, so that sequences like `trap 1` / `trap 0` work. If
+/// it is not a valid instruction (data may directly follow the last trap), it
+/// is replaced by a bubble.
 ///
 /// ### Control hazards (branch / jump)
 /// Branch conditions and jump targets are resolved at the end of EX. When a
@@ -65,6 +65,8 @@ import java.util.List;
 ///
 /// - The PC is set to the target address.
 /// - The IF/ID and ID/EX latches are flushed with bubbles (2-cycle penalty).
+///   The flushed word is not decoded, because it may be data that follows the
+///   last instruction of the program.
 ///
 /// ## Trap
 /// The `trap` instruction (opcode `0x3F`) with immediate `0` sets
@@ -144,16 +146,9 @@ public final class CPU {
         this.memory = new Memory(memorySizeBytes);
     }
 
-    /// Returns the delay inserted after each pipeline cycle. Defaults to
+    /// Sets the delay inserted after each pipeline cycle. Defaults to
     /// [Duration#ZERO] (no delay). A non-zero value slows down the simulation for
     /// better observability in a UI.
-    ///
-    /// @return the current stage duration
-    public Duration getStageDuration() {
-        return this.stageDuration;
-    }
-
-    /// Sets the delay inserted after each pipeline cycle.
     ///
     /// @param stageDuration the duration to sleep after each cycle; must not
     ///                      be `null`
@@ -176,19 +171,26 @@ public final class CPU {
         return this.memory.asReadOnly();
     }
 
-    /// Loads a program and resets all CPU state to its initial values.
+    /// Loads a program and resets the execution state of the CPU.
     ///
     /// The program bytes are written to memory starting at address 0 and the PC is
     /// set to 0 (the first instruction). The cycle counter is reset and all four
-    /// pipeline latches are flushed to their bubble values. Memory outside the
-    /// program area retains its previous contents (or zero on first load).
+    /// pipeline latches are flushed to their bubble values. The registers are
+    /// set to zero. The memory outside the program area retains its previous contents
+    /// (or zero on first load).
     ///
     /// @param program array of bytes representing the program; must not be `null`;
     ///                `program[0]` is placed at address 0 and executed first
+    /// @throws IllegalArgumentException if the program does not fit into the memory;
+    ///                                  the state of the CPU is unchanged then
     public void loadProgram(final byte[] program) {
         requireNonNull(program, "program must not be null");
 
+        // Write the program bytes into memory.
+        this.memory.storeProgram(program);
+
         // Reset all mutable CPU state.
+        this.registers.clear();
         this.programCounter = 0;
         this.halted = false;
         this.cycles = 0;
@@ -200,9 +202,6 @@ public final class CPU {
         this.memWb = MemWbLatch.BUBBLE;
 
         notifyCycleListeners(CycleListener.CycleState.END);
-
-        // Write the program bytes into memory.
-        this.memory.storeProgram(program);
     }
 
     /// Advances the simulation by exactly one clock cycle.
@@ -211,8 +210,7 @@ public final class CPU {
     /// modifying any state.
     ///
     /// The five stages are evaluated in reverse pipeline order (WB first, IF last)
-    /// so that each stage's output is available as a forwarding source for earlier
-    /// stages within the same cycle.
+    /// so that ID reads the registers after WB has written them.
     ///
     /// @throws InterruptedException if the thread is interrupted while sleeping to
     ///                              simulate stage processing time
@@ -259,7 +257,7 @@ public final class CPU {
         // continue to work.
         // -----------------------------------------------------------------
         final var trapFlush = this.idEx.ctrl().trap();
-        final var newIdEx = decodeNextIdEx(stall, trapFlush);
+        final var newIdEx = decodeNextIdEx(stall || exResult.pcRedirect(), trapFlush);
         final var ifStageDecision = decideIfStage(stall, exResult, trapFlush, newIdEx);
 
         commitCycle(ifStageDecision, newExMem, newMemWb);
@@ -270,8 +268,8 @@ public final class CPU {
         Thread.sleep(this.stageDuration);
     }
 
-    private IdExLatch decodeNextIdEx(final boolean stall, final boolean trapFlush) {
-        if (stall) {
+    private IdExLatch decodeNextIdEx(final boolean bubble, final boolean trapFlush) {
+        if (bubble) {
             return IdExLatch.BUBBLE;
         }
         if (trapFlush) {
@@ -297,7 +295,7 @@ public final class CPU {
         requireNonNull(decodedIdEx, "decodedIdEx must not be null");
 
         if (exResult.pcRedirect()) {
-            return new IfStageDecision(IfIdLatch.BUBBLE, IdExLatch.BUBBLE, exResult.newPc());
+            return new IfStageDecision(IfIdLatch.BUBBLE, decodedIdEx, exResult.newPc());
         }
         if (trapFlush) {
             return new IfStageDecision(IfIdLatch.BUBBLE, decodedIdEx, this.programCounter);
@@ -323,19 +321,15 @@ public final class CPU {
         this.exMem = newExMem;
         this.memWb = newMemWb;
         this.programCounter = ifStageDecision.newPc();
+        this.halted = newMemWb.ctrl().trap() && newMemWb.immediate() == 0;
         this.cycles++;
     }
 
     private void handleRetiredTrap(final MemWbLatch newMemWb) {
         requireNonNull(newMemWb, "newMemWb must not be null");
 
-        if (newMemWb.ctrl().trap()) {
-            final var trapNumber = newMemWb.immediate();
-            if (trapNumber == 0) {
-                this.halted = true;
-            } else {
-                notifyTrapListeners(trapNumber);
-            }
+        if (newMemWb.ctrl().trap() && !this.halted) {
+            notifyTrapListeners(newMemWb.immediate());
         }
     }
 
@@ -388,8 +382,8 @@ public final class CPU {
     /// Returns the current program counter - the address of the instruction that
     /// will be fetched on the **next** call to [#step()].
     ///
-    /// After a trap retires this value points to the instruction immediately
-    /// following the trap.
+    /// The IF stage runs ahead of the other stages, so this is not the address of the
+    /// instruction that is executed or that has just retired.
     ///
     /// @return the PC as a byte address
     public int getProgramCounter() {

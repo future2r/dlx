@@ -11,9 +11,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import name.ulbricht.dlx.asm.TestPrograms;
 import name.ulbricht.dlx.simulator.Access;
 import name.ulbricht.dlx.simulator.CPU;
-import name.ulbricht.dlx.simulator.CycleListener;
 import name.ulbricht.dlx.simulator.RegisterAccessListener;
 
 @DisplayName("Registers view model")
@@ -110,7 +110,7 @@ final class RegistersViewModelTest {
         @DisplayName("after swapping processor, access highlights are cleared")
         void swappingProcessorClearsAccessHighlights() {
             RegistersViewModelTest.this.viewModel.setProcessor(RegistersViewModelTest.this.cpu);
-            RegistersViewModelTest.this.viewModel.registerAccessed(
+            RegistersViewModelTest.this.viewModel.updateRegisterAccess(
                     new RegisterAccessListener.RegisterAccess(Access.READ, 5, 0));
 
             RegistersViewModelTest.this.viewModel.setProcessor(new CPU());
@@ -132,7 +132,7 @@ final class RegistersViewModelTest {
         @Test
         @DisplayName("READ access marks the item's access as READ")
         void readAccessMarksItemAsRead() {
-            RegistersViewModelTest.this.viewModel.registerAccessed(
+            RegistersViewModelTest.this.viewModel.updateRegisterAccess(
                     new RegisterAccessListener.RegisterAccess(Access.READ, 5, 0));
 
             assertEquals(Access.READ,
@@ -142,7 +142,7 @@ final class RegistersViewModelTest {
         @Test
         @DisplayName("READ access does not change the item's value")
         void readAccessDoesNotChangeValue() {
-            RegistersViewModelTest.this.viewModel.registerAccessed(
+            RegistersViewModelTest.this.viewModel.updateRegisterAccess(
                     new RegisterAccessListener.RegisterAccess(Access.READ, 7, 0));
 
             assertEquals(0, RegistersViewModelTest.this.viewModel.getRegisters().get(7).getValue());
@@ -151,7 +151,7 @@ final class RegistersViewModelTest {
         @Test
         @DisplayName("WRITE access updates the item's value")
         void writeAccessUpdatesValue() {
-            RegistersViewModelTest.this.viewModel.registerAccessed(
+            RegistersViewModelTest.this.viewModel.updateRegisterAccess(
                     new RegisterAccessListener.RegisterAccess(Access.WRITE, 3, 42));
 
             assertEquals(42, RegistersViewModelTest.this.viewModel.getRegisters().get(3).getValue());
@@ -160,7 +160,7 @@ final class RegistersViewModelTest {
         @Test
         @DisplayName("WRITE access marks the item's access as WRITE")
         void writeAccessMarksItemAsWrite() {
-            RegistersViewModelTest.this.viewModel.registerAccessed(
+            RegistersViewModelTest.this.viewModel.updateRegisterAccess(
                     new RegisterAccessListener.RegisterAccess(Access.WRITE, 3, 42));
 
             assertEquals(Access.WRITE,
@@ -177,35 +177,34 @@ final class RegistersViewModelTest {
             RegistersViewModelTest.this.viewModel.setProcessor(RegistersViewModelTest.this.cpu);
         }
 
-        private CycleListener.Cycle cycleOf(final CycleListener.CycleState state) {
-            return new CycleListener.Cycle(state, 0, 0, false,
-                    RegistersViewModelTest.this.cpu.getPipelineSnapshot());
-        }
-
         @Test
         @DisplayName("cycle START clears all register access highlights")
-        void cycleStartClearsAccessHighlights() {
-            RegistersViewModelTest.this.viewModel.registerAccessed(
+        void cycleStartClearsAccessHighlights() throws InterruptedException {
+            RegistersViewModelTest.this.viewModel.updateRegisterAccess(
                     new RegisterAccessListener.RegisterAccess(Access.READ, 5, 0));
-            RegistersViewModelTest.this.viewModel.registerAccessed(
+            RegistersViewModelTest.this.viewModel.updateRegisterAccess(
                     new RegisterAccessListener.RegisterAccess(Access.WRITE, 3, 42));
 
-            RegistersViewModelTest.this.viewModel.onCycle(cycleOf(CycleListener.CycleState.START));
+            RegistersViewModelTest.this.cpu.step();
 
             assertTrue(RegistersViewModelTest.this.viewModel.getRegisters().stream()
                     .allMatch(item -> item.getAccess() == null));
         }
 
         @Test
-        @DisplayName("cycle END does not clear access highlights")
-        void cycleEndDoesNotClearAccessHighlights() {
-            RegistersViewModelTest.this.viewModel.registerAccessed(
-                    new RegisterAccessListener.RegisterAccess(Access.READ, 5, 0));
+        @DisplayName("the access highlights of a cycle stay after its end")
+        void cycleEndDoesNotClearAccessHighlights() throws InterruptedException {
+            final var processor = RegistersViewModelTest.this.cpu;
+            processor.loadProgram(TestPrograms.compile(".text\naddi r3, r0, 42\ntrap 0").program());
 
-            RegistersViewModelTest.this.viewModel.onCycle(cycleOf(CycleListener.CycleState.END));
+            // The result is written in WB in the fifth cycle
+            for (var i = 0; i < 5; i++) {
+                processor.step();
+            }
 
-            assertEquals(Access.READ,
-                    RegistersViewModelTest.this.viewModel.getRegisters().get(5).getAccess());
+            final var item = RegistersViewModelTest.this.viewModel.getRegisters().get(3);
+            assertEquals(42, item.getValue());
+            assertEquals(Access.WRITE, item.getAccess());
         }
     }
 }

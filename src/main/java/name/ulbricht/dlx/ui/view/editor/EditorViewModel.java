@@ -38,8 +38,7 @@ import name.ulbricht.dlx.ui.view.problems.SourceOrigin;
 /// View model for the editor view.
 ///
 /// Owns the source-text pipeline for one tab: source -> [Linker] ->
-/// [ParsedProgram] -> [CompiledProgram] (on demand). Linker output is exposed
-/// via [#linkedProgramProperty] and triggers automatic re-parsing whenever the
+/// [ParsedProgram] -> [CompiledProgram] (on demand). The source is linked and parsed again whenever the
 /// source text or the file path changes; the workspace's [BufferProvider]
 /// additionally triggers re-links when an open included file is edited.
 ///
@@ -70,7 +69,6 @@ public final class EditorViewModel implements SourceOrigin {
             FXCollections.unmodifiableObservableList(
                     new FilteredList<>(this.modifiableDiagnostics, d -> this.programId.equals(d.sourceId()))));
 
-    private final ReadOnlyObjectWrapper<LinkedProgram> linkedProgram = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<ParsedProgram> parsedProgram = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<CompiledProgram> compiledProgram = new ReadOnlyObjectWrapper<>();
 
@@ -175,17 +173,6 @@ public final class EditorViewModel implements SourceOrigin {
         return diagnosticsProperty().get();
     }
 
-    /// {@return a read-only property representing the linker output, or `null`
-    /// if no source has been set yet}
-    public ReadOnlyObjectProperty<LinkedProgram> linkedProgramProperty() {
-        return this.linkedProgram.getReadOnlyProperty();
-    }
-
-    /// {@return the current linker output, or `null` if no source has been set}
-    public LinkedProgram getLinkedProgram() {
-        return linkedProgramProperty().get();
-    }
-
     /// {@return a read-only property representing the parsed program, or `null` if
     /// there is none}
     public ReadOnlyObjectProperty<ParsedProgram> parsedProgramProperty() {
@@ -216,10 +203,24 @@ public final class EditorViewModel implements SourceOrigin {
     }
 
     /// Forces a re-link with the current source, file, and buffer provider.
-    /// Called by the workspace when another editor's source changes so that
-    /// masters whose included files are open get an up-to-date view.
+    /// Called by the workspace when the source of an included file changes in
+    /// another editor.
     public void refresh() {
         relink();
+    }
+
+    /// {@return whether this editor's program depends on the given file: it includes
+    /// the file, directly or through another included file, or it has an include that
+    /// could not be resolved and may be this file}
+    ///
+    /// @param includedFile the file to look for, may be `null`
+    public boolean dependsOn(final Path includedFile) {
+        if (this.modifiableDiagnostics.stream().anyMatch(d -> d.stage() == Diagnostic.Stage.LINKING)) {
+            return true;
+        }
+        return includedFile != null && this.modifiableIncludedOrigins.stream()
+                .flatMap(origin -> origin.path().stream())
+                .anyMatch(SourceFile.canonicalPath(includedFile)::equals);
     }
 
     private void relink() {
@@ -228,14 +229,12 @@ public final class EditorViewModel implements SourceOrigin {
 
         final var src = this.source.get();
         if (src == null) {
-            this.linkedProgram.set(null);
             this.parsedProgram.set(null);
             this.modifiableIncludedOrigins.clear();
             return;
         }
 
         final var linked = new Linker().link(this.programId, getFile(), src, this.bufferProvider);
-        this.linkedProgram.set(linked);
         this.modifiableDiagnostics.addAll(linked.diagnostics());
         rebuildIncludedOrigins(linked);
 
@@ -252,7 +251,8 @@ public final class EditorViewModel implements SourceOrigin {
         this.modifiableIncludedOrigins.setAll(newOrigins);
     }
 
-    /// Creates a new file with example source code.
+    /// Creates a new file with example source code. It counts as unchanged until the user
+    /// edits it.
     void newFile() throws IOException {
         final var fileName = "example.s";
         final String example;
@@ -264,7 +264,7 @@ public final class EditorViewModel implements SourceOrigin {
         }
 
         this.setSource(example);
-        this.dirty.set(true);
+        this.dirty.set(false);
         this.file.set(null);
     }
 
@@ -292,7 +292,8 @@ public final class EditorViewModel implements SourceOrigin {
         this.file.set(fileToSave);
     }
 
-    /// Compiles the current parsed program. If compilation produces diagnostics,
+    /// Compiles the current source code. Included files are read again, as
+    /// they may have been changed outside of the editor. If compilation produces diagnostics,
     /// they are added to the view model's diagnostics list. If the diagnostics
     /// contain errors, the compiled program is set to `null`. If compilation is
     /// successful, the compiled program is stored in the view model.
@@ -306,17 +307,14 @@ public final class EditorViewModel implements SourceOrigin {
     ///
     /// @return `true` if compilation succeeded without errors, `false` otherwise
     public boolean compile() {
-        // Remove all compiler problems
-        this.modifiableDiagnostics.removeIf(d -> d.stage() == Diagnostic.Stage.COMPILING);
+        relink();
 
         final var parsed = getParsedProgram();
         if (parsed == null) {
-            this.compiledProgram.set(null);
             return false;
         }
 
         if (hasPreCompileErrors()) {
-            this.compiledProgram.set(null);
             return false;
         }
 
@@ -326,7 +324,6 @@ public final class EditorViewModel implements SourceOrigin {
         this.modifiableDiagnostics.addAll(compiled.diagnostics());
 
         if (compiled.hasErrors()) {
-            this.compiledProgram.set(null);
             return false;
         }
 
@@ -339,8 +336,7 @@ public final class EditorViewModel implements SourceOrigin {
     /// parsing).}
     private boolean hasPreCompileErrors() {
         return this.modifiableDiagnostics.stream()
-                .anyMatch(d -> d.severity() == Diagnostic.Severity.ERROR
-                        && d.stage() != Diagnostic.Stage.COMPILING);
+                .anyMatch(d -> d.severity() == Diagnostic.Severity.ERROR);
     }
 
     /// Marks the editor content as modified.

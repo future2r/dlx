@@ -1,5 +1,7 @@
 package name.ulbricht.dlx.ui.view.reference;
 
+import java.util.Locale;
+
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyListProperty;
 import javafx.beans.property.ReadOnlyListWrapper;
@@ -50,7 +52,7 @@ public final class ReferenceViewModel {
 
     /// {@return the current tree items}
     public ObservableList<TreeItem<ReferenceItem>> getTreeItems() {
-        return this.treeItems.getReadOnlyProperty();
+        return treeItemsProperty().get();
     }
 
     /// {@return the selected item property}
@@ -65,7 +67,7 @@ public final class ReferenceViewModel {
     }
 
     private void rebuildTreeItems(final String filter) {
-        final var normalizedFilter = filter == null ? "" : filter.strip().toLowerCase();
+        final var normalizedFilter = filter == null ? "" : filter.strip().toLowerCase(Locale.ROOT);
 
         this.modifiableTreeItems.clear();
 
@@ -159,7 +161,7 @@ public final class ReferenceViewModel {
         }
         final var description = Messages.getOptionalString("reference.instruction."
                 + instruction.mnemonic() + ".description");
-        return description.filter(text -> text.toLowerCase().contains(filter)).isPresent();
+        return description.filter(text -> text.toLowerCase(Locale.ROOT).contains(filter)).isPresent();
     }
 
     private static boolean matchesFilter(final Directive directive, final String filter) {
@@ -171,19 +173,19 @@ public final class ReferenceViewModel {
         }
         final var description = Messages.getOptionalString("reference.directive."
                 + directive.directiveName() + ".description");
-        return description.filter(text -> text.toLowerCase().contains(filter)).isPresent();
+        return description.filter(text -> text.toLowerCase(Locale.ROOT).contains(filter)).isPresent();
     }
 
     private static boolean matchesFilter(final RegisterConvention register, final String filter) {
         if (filter.isEmpty()) {
             return true;
         }
-        if (register.displayName().toLowerCase().contains(filter)) {
+        if (register.displayName().toLowerCase(Locale.ROOT).contains(filter)) {
             return true;
         }
         final var purpose = Messages.getOptionalString("reference.register."
-                + register.name().toLowerCase() + ".purpose");
-        return purpose.filter(text -> text.toLowerCase().contains(filter)).isPresent();
+                + register.name().toLowerCase(Locale.ROOT) + ".purpose");
+        return purpose.filter(text -> text.toLowerCase(Locale.ROOT).contains(filter)).isPresent();
     }
 
     private static String formatDetail(final TreeItem<ReferenceItem> item) {
@@ -233,7 +235,7 @@ public final class ReferenceViewModel {
 
     private static String formatRegisterDetail(final ReferenceItem.RegisterEntry entry) {
         final var register = entry.register();
-        final var prefix = "reference.register." + register.name().toLowerCase();
+        final var prefix = "reference.register." + register.name().toLowerCase(Locale.ROOT);
         final var sb = new StringBuilder();
 
         appendSection(sb, "reference.detail.purpose", prefix + ".purpose");

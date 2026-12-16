@@ -11,9 +11,9 @@ import static java.util.Objects.requireNonNull;
 /// ```
 ///
 /// The 26-bit `distance` field is sign-extended to 32 bits during decode and
-/// then added directly to the address of the jump instruction itself to obtain
-/// the target address. This convention allows forward and backward jumps within
-/// a ±32 MiB window relative to the jump site.
+/// then added to the address of the instruction after the jump (`PC + 4`) to
+/// obtain the target address. This convention allows forward and backward jumps
+/// within a ±32 MiB window.
 ///
 /// Only [OperationCode#J] and [OperationCode#JAL] use this format:
 ///
@@ -22,8 +22,8 @@ import static java.util.Objects.requireNonNull;
 ///   return address (link register).
 ///
 /// @param opcode   either [OperationCode#J] or [OperationCode#JAL]
-/// @param distance sign-extended 26-bit byte offset from the instruction's PC to
-///                 the jump target
+/// @param distance sign-extended 26-bit byte offset from the instruction's
+///                 `PC + 4` to the jump target
 public record JumpInstruction(OperationCode opcode, int distance) implements Instruction {
 
     /// Validates that `opcode` is not `null`.
