@@ -6,7 +6,7 @@
 
     <groupId>name.ulbricht</groupId>
     <artifactId>dlx</artifactId>
-    <version>1.0.3-SNAPSHOT</version>
+    <version>1.1.0</version>
 
     <name>DLX Simulator</name>
     <description>Simulator for the DLX RISC processor with assembler and pipeline view</description>
@@ -31,7 +31,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <project.build.outputTimestamp>2026-12-15T12:42:35Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-17T12:40:23Z</project.build.outputTimestamp>
 
         <!-- Java -->
         <maven.compiler.release>27</maven.compiler.release>
@@ -75,7 +75,7 @@
         <jlink.options>--include-locales=en,de "--add-options=${jvm.options}"</jlink.options>
         <app.name>DLX-Simulator</app.name>
         <!-- jpackage accepts only numeric versions -->
-        <app.version>1.0.3</app.version>
+        <app.version>1.1.0</app.version>
         <!-- jpackage icon arguments, set in the platform profiles; empty: the Java icon -->
         <app.icon.args/>
         <!-- jpackage arguments for files delivered with the application, such as examples; empty: none -->
