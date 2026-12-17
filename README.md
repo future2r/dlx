@@ -65,7 +65,8 @@ compiles and loads it and steps through twelve cycles):
 
 ## Using
 
-1. Open a DLX source file from `assets/examples`; the packaged application contains this folder as `examples`.
+1. Open a DLX source file from `assets/examples`. The packaged application contains this folder as `examples`
+   on Windows and as `lib/examples` on Linux.
 2. Choose *Compile and Load*. All registers are set to zero and the console is cleared.
 3. Choose *Run*.
 4. Watch the pipeline, registers and memory change. The console keeps the latest output, at most 100,000
