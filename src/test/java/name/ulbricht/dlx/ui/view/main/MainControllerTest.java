@@ -181,7 +181,7 @@ final class MainControllerTest {
         Files.writeString(this.dir.resolve("part.s"), ".text\ntrap 1\ntrap 0\n");
 
         FxToolkit.run(() -> {
-            window.controller().checkFiles();
+            window.controller().getEditorTabs().checkFiles();
             assertEquals("main.s", editor(window).getName());
             assertEquals(2, editor(window).getViewModel().getParsedProgram().code().size());
         });
@@ -383,7 +383,7 @@ final class MainControllerTest {
         final var copy = this.dir.resolve("copy.s");
         assertTrue(window.isEnabled("main.menu.file.saveAs.text"));
 
-        FxToolkit.run(() -> assertTrue(window.controller().saveEditorAs(editor(window), copy)));
+        FxToolkit.run(() -> assertTrue(window.controller().getEditorTabs().saveAs(editor(window), copy)));
 
         assertEquals(".text\n", Files.readString(copy));
         assertEquals(copy, ViewServices.userPreferences().getRecentFiles().getFirst());
@@ -398,7 +398,7 @@ final class MainControllerTest {
 
         FxToolkit.run(() -> {
             answerDialog(ButtonBar.ButtonData.OK_DONE);
-            assertFalse(window.controller().saveEditorAs(editor(window), main));
+            assertFalse(window.controller().getEditorTabs().saveAs(editor(window), main));
             assertNull(editor(window).getViewModel().getFile());
         });
 
