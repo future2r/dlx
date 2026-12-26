@@ -662,7 +662,7 @@ public final class MainController {
     }
 
     private FolderView createFolderView() {
-        final var view = FolderView.load(this.folder);
+        final var view = FolderView.load(this.folder, this.editorTabs);
         view.setOnOpenFile(this.editorTabs::open);
         return view;
     }

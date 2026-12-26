@@ -104,12 +104,32 @@ public final class SourceFile {
     /// Replaces the target by the temporary file. Windows denies this for a moment while another
     /// program, such as a virus scanner, reads the target, so it is tried several times.
     private static void replace(final Path temporary, final Path target) throws IOException {
+        retryWhileDenied(MOVE_ATTEMPTS, () -> move(temporary, target));
+    }
+
+    /// Moving a file or folder.
+    @FunctionalInterface
+    interface Move {
+
+        /// Moves the file or folder.
+        ///
+        /// @throws IOException if an I/O error occurs
+        void run() throws IOException;
+    }
+
+    /// Tries a move again as long as it is denied. The pause before every attempt is a bit longer
+    /// than the one before.
+    ///
+    /// @param attempts how many times to try it
+    /// @param move     the move
+    /// @throws IOException if the last attempt is denied or another I/O error occurs
+    static void retryWhileDenied(final int attempts, final Move move) throws IOException {
         for (var attempt = 1;; attempt++) {
             try {
-                move(temporary, target);
+                move.run();
                 return;
             } catch (final AccessDeniedException ex) {
-                if (attempt == MOVE_ATTEMPTS) {
+                if (attempt == attempts) {
                     throw ex;
                 }
                 try {

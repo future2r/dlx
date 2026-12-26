@@ -12,8 +12,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar.ButtonData;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
@@ -21,6 +27,8 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import name.ulbricht.dlx.io.FolderLinks;
 import name.ulbricht.dlx.ui.FxToolkit;
+import name.ulbricht.dlx.ui.i18n.Messages;
 
 @DisplayName("Folder view")
 final class FolderViewTest {
@@ -44,10 +53,136 @@ final class FolderViewTest {
         for (final var name : new String[] { "b.s", "A.ASM", "notes.txt", ".git/config.s", "lib/part.s", "Data/x.s" }) {
             create(name);
         }
-        this.view = FxToolkit.call(() -> FolderView.load(this.folder));
+        this.view = FxToolkit.call(() -> FolderView.load(this.folder, new DiskActions()));
         this.view.getViewModel().setReader(Runnable::run);
         this.tree = findTree();
         run(() -> this.folder.set(this.dir));
+    }
+
+    /// Changes the disk without any editors.
+    private static final class DiskActions implements FolderActions {
+
+        @Override
+        public void createFile(final Path file) throws IOException {
+            Files.createFile(file);
+        }
+
+        @Override
+        public void createFolder(final Path folder) throws IOException {
+            Files.createDirectory(folder);
+        }
+
+        @Override
+        public void rename(final Path source, final Path target) throws IOException {
+            Files.move(source, target);
+        }
+
+        @Override
+        public void delete(final Path path) throws IOException {
+            Files.delete(path);
+        }
+    }
+
+    /// Selects an item, chooses an entry of the context menu and answers the dialogs that follow.
+    private void choose(final TreeItem<Path> item, final String key, final String... answers) throws Exception {
+        run(() -> {
+            if (this.view.getRoot().getScene() == null) {
+                new Stage().setScene(new Scene(this.view.getRoot()));
+            }
+            this.tree.getSelectionModel().select(item);
+            answerDialogs(List.of(answers));
+            menuItem(key).fire();
+        });
+    }
+
+    private MenuItem menuItem(final String key) {
+        return this.tree.getContextMenu().getItems().stream()
+                .filter(item -> Messages.getString(key).equals(item.getText())).findFirst().orElseThrow();
+    }
+
+    /// Enters a name, or presses the button with the text "OK" or "Cancel" of a message.
+    private static void answerDialogs(final List<String> answers) {
+        if (answers.isEmpty()) {
+            return;
+        }
+        Platform.runLater(() -> {
+            // The next dialog opens while the button of this one is still being handled
+            answerDialogs(answers.subList(1, answers.size()));
+            final var pane = (DialogPane) Window.getWindows().getLast().getScene().getRoot();
+            if (pane.lookup(".text-field") instanceof final TextField field) {
+                field.setText(answers.getFirst());
+            }
+            final var data = "Cancel".equals(answers.getFirst()) ? ButtonData.CANCEL_CLOSE : ButtonData.OK_DONE;
+            final var type = pane.getButtonTypes().stream().filter(button -> button.getButtonData() == data)
+                    .findFirst().orElseThrow();
+            ((Button) pane.lookupButton(type)).fire();
+        });
+    }
+
+    @Test
+    @DisplayName("a new file gets the extension, is selected and opened")
+    void newFile() throws Exception {
+        final var opened = new ArrayList<Path>();
+        run(() -> this.view.setOnOpenFile(opened::add));
+
+        choose(child("lib"), "folder.newFile.text", "first");
+        assertEquals(List.of("first.s", "part.s"), names(child("lib")));
+        // Next to the selected file
+        choose(child("lib").getChildren().getFirst(), "folder.newFile.text", "second");
+
+        final var lib = this.dir.resolve("lib");
+        assertEquals(List.of(lib.resolve("first.s"), lib.resolve("second.s")), opened);
+        assertEquals(lib.resolve("second.s"), this.tree.getSelectionModel().getSelectedItem().getValue());
+    }
+
+    @Test
+    @DisplayName("a new folder is created in the shown folder if nothing is selected")
+    void newFolder() throws Exception {
+        choose(null, "folder.newFolder.text", "new");
+
+        assertEquals(List.of("Data", "lib", "new", "A.ASM", "b.s"), names(this.tree.getRoot()));
+    }
+
+    @Test
+    @DisplayName("a renamed file keeps its kind of extension and stays selected")
+    void rename() throws Exception {
+        choose(child("A.ASM"), "folder.rename.text", "z");
+
+        assertEquals(List.of("Data", "lib", "b.s", "z.ASM"), names(this.tree.getRoot()));
+        assertSame(child("z.ASM"), this.tree.getSelectionModel().getSelectedItem());
+    }
+
+    @Test
+    @DisplayName("an existing name is reported in a message")
+    void renameToExisting() throws Exception {
+        choose(child("A.ASM"), "folder.rename.text", "b.s", "OK");
+
+        assertEquals(List.of("Data", "lib", "A.ASM", "b.s"), names(this.tree.getRoot()));
+    }
+
+    @Test
+    @DisplayName("a file is deleted only after a question, a folder only if it is empty")
+    void delete() throws Exception {
+        choose(child("b.s"), "folder.delete.text", "Cancel");
+        assertTrue(Files.exists(this.dir.resolve("b.s")));
+
+        choose(child("b.s"), "folder.delete.text", "OK");
+        choose(child("lib"), "folder.delete.text", "OK", "OK");
+
+        assertEquals(List.of("Data", "lib", "A.ASM"), names(this.tree.getRoot()));
+        assertTrue(Files.exists(this.dir.resolve("lib/part.s")));
+    }
+
+    @Test
+    @DisplayName("the shown folder itself cannot be renamed or deleted")
+    void rootItem() throws Exception {
+        for (final var key : List.of("folder.rename.text", "folder.delete.text")) {
+            assertTrue(menuItem(key).isDisable());
+            run(() -> this.tree.getSelectionModel().select(child("lib")));
+            assertFalse(menuItem(key).isDisable());
+            run(() -> this.tree.getSelectionModel().select(this.tree.getRoot()));
+            assertTrue(menuItem(key).isDisable());
+        }
     }
 
     /// Runs an action and waits until the folders are read and the tree is up to date.

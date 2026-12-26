@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -32,18 +33,20 @@ import javafx.stage.Window;
 import javafx.util.Subscription;
 import name.ulbricht.dlx.config.UserPreferences;
 import name.ulbricht.dlx.io.SourceFile;
+import name.ulbricht.dlx.io.SourceFolder;
 import name.ulbricht.dlx.ui.event.TextPositionEvent;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
 import name.ulbricht.dlx.ui.view.ViewServices;
 import name.ulbricht.dlx.ui.view.editor.EditorView;
 import name.ulbricht.dlx.ui.view.editor.EditorViewModel;
+import name.ulbricht.dlx.ui.view.folder.FolderActions;
 import name.ulbricht.dlx.ui.view.problems.SourceOrigin;
 import name.ulbricht.dlx.ui.workspace.OpenBuffers;
 
 /// The tabs with the source editors of the main view: opens, finds, saves and closes them and
 /// collects the sources that can have problems.
-final class EditorTabs {
+final class EditorTabs implements FolderActions {
 
     /// How long an action waits for files that are being checked. The window does not respond meanwhile.
     private static final Duration CHECK_LIMIT = Duration.ofSeconds(2);
@@ -151,6 +154,84 @@ final class EditorTabs {
                 .map(EditorView::getViewModel)
                 .filter(editor -> !except.contains(editor) && active.dependsOn(editor::hasFile))
                 .findFirst());
+    }
+
+    @Override
+    public void createFile(final Path file) throws IOException {
+        requireNotOpen(file, Set.of());
+        Files.createFile(file);
+        // The file may be one that an include was missing
+        refreshDependents(List.of(SourceFolder.locationOf(file)));
+    }
+
+    @Override
+    public void createFolder(final Path folder) throws IOException {
+        Files.createDirectory(folder);
+    }
+
+    @Override
+    public void rename(final Path source, final Path target) throws IOException {
+        final var oldPlaces = placesOf(source);
+        final var moved = new LinkedHashMap<EditorViewModel, Path>();
+        getEditors().stream().map(EditorView::getViewModel).forEach(editor -> findBelow(editor, source)
+                .ifPresent(relative -> moved.put(editor, target.resolve(relative))));
+        requireNotOpen(target, moved.keySet());
+
+        SourceFolder.rename(source, target);
+
+        moved.forEach(EditorViewModel::followFile);
+        // Every added file comes first, so the oldest one has to be added first
+        List.copyOf(this.userPreferences.getRecentFiles()).reversed().stream()
+                .filter(file -> file.startsWith(source)).forEach(file -> {
+                    this.userPreferences.removeRecentFile(file);
+                    this.userPreferences.addRecentFile(target.resolve(source.relativize(file)));
+                });
+        refreshDependents(oldPlaces);
+    }
+
+    @Override
+    public void delete(final Path path) throws IOException {
+        final var oldPlaces = placesOf(path);
+        Files.delete(path);
+        this.userPreferences.removeRecentFile(path);
+        refreshDependents(oldPlaces);
+        // An open editor keeps the source, which now counts as modified
+        checkFiles();
+    }
+
+    /// Another editor may still have the source of a deleted file with this path.
+    private void requireNotOpen(final Path path, final Set<EditorViewModel> except) throws IOException {
+        if (getEditors().stream().map(EditorView::getViewModel)
+                .anyMatch(editor -> !except.contains(editor) && findBelow(editor, path).isPresent())) {
+            throw new FileAlreadyExistsException(path.toString());
+        }
+    }
+
+    /// {@return the path of the file of an editor relative to a folder that contains it, an empty
+    /// path if it is the given file itself, or nothing if it is somewhere else}
+    private static Optional<Path> findBelow(final EditorViewModel editor, final Path path) {
+        if (editor.getFile() == null) {
+            return Optional.empty();
+        }
+        final var absolute = path.toAbsolutePath().normalize();
+        final var file = editor.getFile().toAbsolutePath().normalize();
+        if (file.startsWith(absolute)) {
+            return Optional.of(absolute.relativize(file));
+        }
+        final var location = SourceFolder.locationOf(path);
+        return editor.canonicalPath().filter(canonical -> canonical.startsWith(location)).map(location::relativize);
+    }
+
+    /// {@return the canonical paths under which a program can include a file or the files of a folder}
+    private static List<Path> placesOf(final Path path) {
+        return List.of(SourceFolder.locationOf(path), SourceFile.canonicalPath(path));
+    }
+
+    /// Links the programs again that include something from one of the places.
+    private void refreshDependents(final List<Path> places) {
+        getEditors().stream().map(EditorView::getViewModel)
+                .filter(editor -> editor.dependsOn(file -> places.stream().anyMatch(file::startsWith)))
+                .forEach(EditorViewModel::refresh);
     }
 
     /// Asks for every modified editor whether to save it.

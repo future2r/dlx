@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.ContextMenu?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.SeparatorMenuItem?>
 <?import javafx.scene.control.TreeView?>
 <?import javafx.scene.layout.StackPane?>
 <?import name.ulbricht.dlx.ui.view.folder.FolderTreeCellFactory?>
@@ -21,6 +24,17 @@
         <cellFactory>
             <FolderTreeCellFactory onAction="#handleRowAction"/>
         </cellFactory>
+        <contextMenu>
+            <ContextMenu>
+                <items>
+                    <MenuItem text="%folder.newFile.text" onAction="#handleNewFile"/>
+                    <MenuItem text="%folder.newFolder.text" onAction="#handleNewFolder"/>
+                    <SeparatorMenuItem/>
+                    <MenuItem fx:id="renameMenuItem" text="%folder.rename.text" onAction="#handleRename"/>
+                    <MenuItem fx:id="deleteMenuItem" text="%folder.delete.text" onAction="#handleDelete"/>
+                </items>
+            </ContextMenu>
+        </contextMenu>
     </TreeView>
 
 </StackPane>

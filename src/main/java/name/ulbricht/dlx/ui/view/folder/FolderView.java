@@ -18,12 +18,13 @@ public final class FolderView implements View<Parent, FolderViewModel> {
 
     /// Loads the folder view from the FXML file.
     ///
-    /// @param folder the folder to show; the view follows its changes until it is disposed
+    /// @param folder  the folder to show; the view follows its changes until it is disposed
+    /// @param actions changes the files and folders
     /// @return the configured folder view
-    public static FolderView load(final ObservableValue<Path> folder) {
+    public static FolderView load(final ObservableValue<Path> folder, final FolderActions actions) {
         return new FolderView(Views.loadController(FolderView.class,
                 controllerClass -> controllerClass == FolderController.class
-                        ? new FolderController(folder)
+                        ? new FolderController(folder, actions)
                         : null), folder);
     }
 

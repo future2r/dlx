@@ -524,6 +524,18 @@ public final class EditorViewModel implements SourceOrigin {
         this.fileVersion++;
     }
 
+    /// Follows the file of this editor to its new path after it was renamed. The source and its
+    /// unsaved changes stay the same.
+    ///
+    /// @param newFile the new path of the file
+    public void followFile(final Path newFile) {
+        requireNonNull(newFile);
+
+        this.canonicalFile = SourceFile.canonicalPath(newFile);
+        this.file.set(newFile);
+        this.fileVersion++;
+    }
+
     /// Compiles the current source code. Included files are read again, as
     /// they may have been changed outside of the editor. If compilation produces diagnostics,
     /// they are added to the view model's diagnostics list. If the diagnostics

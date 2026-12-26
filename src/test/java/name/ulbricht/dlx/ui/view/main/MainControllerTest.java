@@ -3,8 +3,10 @@ package name.ulbricht.dlx.ui.view.main;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -276,6 +278,72 @@ final class MainControllerTest {
         } finally {
             ViewServices.userPreferences().putFolder(null);
         }
+    }
+
+    @Test
+    @DisplayName("open editors follow a renamed folder and keep their unsaved changes")
+    void renameFolder() throws Exception {
+        final var lib = Files.createDirectory(this.dir.resolve("lib"));
+        final var window = open("lib/part.s", ".text\n");
+        edit(window);
+
+        FxToolkit.call(() -> {
+            window.controller().getEditorTabs().rename(lib, this.dir.resolve("other"));
+            assertEquals(this.dir.resolve("other/part.s"), editor(window).getViewModel().getFile());
+            assertTrue(editor(window).getViewModel().isDirty());
+            return null;
+        });
+        window.fire(SAVE);
+
+        assertEquals(CHANGED, Files.readString(this.dir.resolve("other/part.s")));
+        assertFalse(Files.exists(lib));
+        assertEquals(this.dir.resolve("other/part.s"), ViewServices.userPreferences().getRecentFiles().getFirst());
+    }
+
+    @Test
+    @DisplayName("a program notices that an included file was renamed, deleted or created")
+    void changeInclude() throws Exception {
+        final var part = Files.writeString(this.dir.resolve("part.s"), ".text\ntrap 0\n");
+        final var other = this.dir.resolve("other.s");
+        final var window = open("main.s", ".include \"part.s\"\n");
+
+        FxToolkit.call(() -> {
+            final var tabs = window.controller().getEditorTabs();
+            final var diagnostics = editor(window).getViewModel().getDiagnostics();
+            assertTrue(diagnostics.isEmpty());
+            tabs.rename(part, other);
+            assertEquals(1, diagnostics.size());
+            tabs.rename(other, part);
+            assertTrue(diagnostics.isEmpty());
+            tabs.delete(part);
+            assertEquals(1, diagnostics.size());
+            tabs.createFile(part);
+            assertTrue(diagnostics.isEmpty());
+            return null;
+        });
+    }
+
+    @Test
+    @DisplayName("the source of a deleted file stays in its editor, and no other file gets its name")
+    void deleteOpenFile() throws Exception {
+        final var window = open("main.s", ".text\n");
+        final var main = this.dir.resolve("main.s");
+        final var other = Files.writeString(this.dir.resolve("other.s"), "; other\n");
+
+        FxToolkit.call(() -> {
+            window.controller().getEditorTabs().delete(main);
+            return null;
+        });
+        MainWindow.waitUntil(() -> Boolean.valueOf(editor(window).getViewModel().isDirty()));
+
+        FxToolkit.run(() -> {
+            final var tabs = window.controller().getEditorTabs();
+            assertEquals(".text\n", editor(window).getViewModel().getSource());
+            assertThrows(FileAlreadyExistsException.class, () -> tabs.rename(other, main));
+            assertThrows(FileAlreadyExistsException.class, () -> tabs.createFile(main));
+        });
+        assertTrue(Files.exists(other));
+        assertFalse(Files.exists(main));
     }
 
     private static Optional<FolderView> folderView(final MainWindow window) {
