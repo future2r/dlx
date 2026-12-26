@@ -42,7 +42,10 @@ import name.ulbricht.dlx.ui.view.editor.EditorView;
 import name.ulbricht.dlx.ui.view.editor.EditorViewModel;
 import name.ulbricht.dlx.ui.view.folder.FolderActions;
 import name.ulbricht.dlx.ui.view.problems.SourceOrigin;
+import name.ulbricht.dlx.ui.view.search.OpenSource;
+import name.ulbricht.dlx.ui.view.search.SearchResult;
 import name.ulbricht.dlx.ui.workspace.OpenBuffers;
+import name.ulbricht.dlx.util.TextPosition;
 
 /// The tabs with the source editors of the main view: opens, finds, saves and closes them and
 /// collects the sources that can have problems.
@@ -377,6 +380,29 @@ final class EditorTabs implements FolderActions {
             findTab(path).flatMap(EditorTabs::getEditor).ifPresent(
                     editorView -> editorView.showEditPosition(event.getTextPosition()));
         });
+    }
+
+    /// {@return the current texts of all editors}
+    List<OpenSource> getOpenSources() {
+        return getEditors().stream().map(EditorView::getViewModel)
+                .map(editor -> new OpenSource(editor.id(), editor.getName(), editor.canonicalPath().orElse(null),
+                        editor.getSource()))
+                .toList();
+    }
+
+    /// Shows a match of a search in the editor of its source, which is opened if necessary.
+    ///
+    /// @param result the file or editor with the match
+    /// @param match  the position of the match
+    void showMatch(final SearchResult result, final TextPosition match) {
+        var tab = result.editorId() == null ? Optional.<Tab>empty() : findTab(result.editorId());
+        if (tab.isPresent()) {
+            this.tabPane.getSelectionModel().select(tab.get());
+        } else if (result.file() != null) {
+            open(result.file());
+            tab = findTab(result.file());
+        }
+        tab.flatMap(EditorTabs::getEditor).ifPresent(editor -> editor.showMatch(match));
     }
 
     private Optional<Path> findVirtualOriginPath(final UUID sourceId) {

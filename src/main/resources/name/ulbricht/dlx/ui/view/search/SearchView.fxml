@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.net.URL?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.control.TreeView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import name.ulbricht.dlx.ui.view.search.SearchTreeCellFactory?>
+<?import name.ulbricht.dlx.ui.view.search.SearchViewModel?>
+<?import name.ulbricht.dlx.ui.view.ViewServices?>
+
+<VBox xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
+    fx:id="searchRoot" fx:controller="name.ulbricht.dlx.ui.view.search.SearchController">
+
+    <fx:define>
+        <SearchViewModel fx:id="viewModel">
+            <uiExecutor>
+                <ViewServices fx:factory="uiExecutor"/>
+            </uiExecutor>
+        </SearchViewModel>
+    </fx:define>
+
+    <stylesheets>
+        <URL value="@SearchView.css"/>
+    </stylesheets>
+
+    <HBox styleClass="search-row">
+        <TextField fx:id="queryField" HBox.hgrow="ALWAYS" minWidth="40" maxWidth="300" promptText="%search.query.prompt" accessibleText="%search.query.prompt" onAction="#handleSearch"/>
+        <ToggleButton fx:id="matchCaseToggleButton" minWidth="-Infinity" text="Aa" accessibleText="%find.matchCase.tooltip" onAction="#handleSearch">
+            <tooltip>
+                <Tooltip text="%find.matchCase.tooltip"/>
+            </tooltip>
+        </ToggleButton>
+        <ToggleButton fx:id="wholeWordToggleButton" minWidth="-Infinity" text="ab" accessibleText="%find.wholeWord.tooltip" onAction="#handleSearch">
+            <tooltip>
+                <Tooltip text="%find.wholeWord.tooltip"/>
+            </tooltip>
+        </ToggleButton>
+        <Button minWidth="-Infinity" text="%search.start.text" onAction="#handleSearch"/>
+        <Label fx:id="statusLabel" minWidth="-Infinity"/>
+    </HBox>
+
+    <TreeView fx:id="searchTreeView" VBox.vgrow="ALWAYS" showRoot="false" onKeyPressed="#handleKeyPressed">
+        <cellFactory>
+            <SearchTreeCellFactory onAction="#handleRowAction"/>
+        </cellFactory>
+    </TreeView>
+
+</VBox>

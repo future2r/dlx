@@ -69,4 +69,16 @@ final class FindViewModelTest {
         model.queryProperty().set(query);
         return model;
     }
+
+    @Test
+    @DisplayName("an editor without a source has no matches")
+    void noSource() {
+        final var viewModel = new FindViewModel();
+        viewModel.sourceProperty().set("add");
+        viewModel.queryProperty().set("add");
+        assertEquals(1, viewModel.getMatches().size());
+
+        viewModel.sourceProperty().set(null);
+        assertEquals(List.of(), viewModel.getMatches());
+    }
 }

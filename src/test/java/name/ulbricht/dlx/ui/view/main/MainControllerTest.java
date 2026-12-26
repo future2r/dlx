@@ -23,9 +23,12 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.TreeView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
@@ -59,6 +62,7 @@ import name.ulbricht.dlx.ui.view.outline.OutlineTreeTableRowFactory;
 import name.ulbricht.dlx.ui.view.outline.OutlineView;
 import name.ulbricht.dlx.ui.view.problems.ProblemItem;
 import name.ulbricht.dlx.ui.view.problems.ProblemsView;
+import name.ulbricht.dlx.ui.view.search.SearchView;
 import name.ulbricht.dlx.util.TextPosition;
 
 @DisplayName("Main controller")
@@ -387,6 +391,61 @@ final class MainControllerTest {
     private static Optional<FolderView> folderView(final MainWindow window) {
         return window.tabs().map(Tab::getUserData).filter(FolderView.class::isInstance).map(FolderView.class::cast)
                 .findFirst();
+    }
+
+    @Test
+    @DisplayName("the search finds unsaved text and shows a match in its editor, which is opened if necessary")
+    void findInFiles() throws Exception {
+        Files.writeString(this.dir.resolve("part.s"), ".text\nadd r1, r2, r3\n");
+        final var window = open("main.s", ".text\n");
+        try {
+            FxToolkit.run(() -> {
+                window.controller().openFolder(this.dir);
+                type(editor(window), "\n  add r4, r5, r6\n");
+            });
+            window.fire("main.menu.file.new.text");
+            FxToolkit.run(() -> type(editor(window), "add r7, r8, r9\n"));
+            window.fire("main.menu.edit.findInFiles.text");
+
+            final var root = view(window, SearchView.class).getRoot();
+            final var query = (TextField) root.lookup("#queryField");
+            final var tree = (TreeView<?>) root.lookup("#searchTreeView");
+            FxToolkit.run(() -> {
+                query.setText("add r");
+                query.fireEvent(new ActionEvent());
+            });
+            MainWindow.waitUntil(() -> Boolean.valueOf(tree.getRoot().getChildren().size() == 3));
+
+            final var names = List.of("main.s", "part.s", FxToolkit.call(() -> editor(window).getName()));
+            final var lines = List.of(1, 1, 0);
+            for (var i = 0; i < names.size(); i++) {
+                final var file = i;
+                FxToolkit.run(() -> {
+                    select(tree, file);
+                    tree.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false,
+                            false));
+                    assertEquals(names.get(file), editor(window).getName());
+                    final var codeArea = (CodeArea) editor(window).getRoot().lookup("#sourceCodeArea");
+                    final var selection = codeArea.getSelection();
+                    assertEquals(lines.get(file), selection.getMin().index());
+                    assertEquals("add r", codeArea.getPlainText(selection.getMin().index())
+                            .substring(selection.getMin().offset(), selection.getMax().offset()));
+                });
+            }
+
+            // The text can have become shorter since the search
+            FxToolkit.run(() -> {
+                type(editor(window), "a");
+                select(tree, 2);
+                tree.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            });
+        } finally {
+            ViewServices.userPreferences().putFolder(null);
+        }
+    }
+
+    private static <T> void select(final TreeView<T> tree, final int file) {
+        tree.getSelectionModel().select(tree.getRoot().getChildren().get(file).getChildren().getFirst());
     }
 
     @Test

@@ -119,6 +119,7 @@
             <MenuItem text="%main.menu.edit.findNext.text" accelerator="F3" onAction="#handleFindNext" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.findPrevious.text" accelerator="Shift+F3" onAction="#handleFindPrevious" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.replace.text" accelerator="Ctrl+H" onAction="#handleReplace" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.findInFiles.text" accelerator="Ctrl+Shift+F" onAction="#handleFindInFiles"/>
         </Menu>
 
         <!-- view menu -->

@@ -29,6 +29,7 @@ module name.ulbricht.dlx {
     opens name.ulbricht.dlx.ui.view.reference to javafx.base, javafx.fxml;
     opens name.ulbricht.dlx.ui.view.pipeline to javafx.base, javafx.fxml;
     opens name.ulbricht.dlx.ui.view.registers to javafx.base, javafx.fxml;
+    opens name.ulbricht.dlx.ui.view.search to javafx.fxml;
 
     // Open resource packages for resource loading
     opens name.ulbricht.dlx.ui.css;

@@ -52,6 +52,7 @@ import name.ulbricht.dlx.ui.view.preferences.PreferencesView;
 import name.ulbricht.dlx.ui.view.problems.ProblemsView;
 import name.ulbricht.dlx.ui.view.reference.ReferenceView;
 import name.ulbricht.dlx.ui.view.registers.RegistersView;
+import name.ulbricht.dlx.ui.view.search.SearchView;
 
 /// Controller for the main application view.
 public final class MainController {
@@ -571,6 +572,13 @@ public final class MainController {
     }
 
     @FXML
+    private void handleFindInFiles() {
+        final var view = showView(SearchView.class, this::createSearchView);
+        // A tab that was just added or selected cannot get the focus yet
+        Platform.runLater(view::requestFocus);
+    }
+
+    @FXML
     private void handleShowFolder() {
         if (this.folder.get() == null) {
             handleOpenFolder();
@@ -719,6 +727,12 @@ public final class MainController {
         return view;
     }
 
+    private SearchView createSearchView() {
+        final var view = SearchView.load(this.folder, this.editorTabs::getOpenSources);
+        view.setOnOpenMatch(this.editorTabs::showMatch);
+        return view;
+    }
+
     private RegistersView createRegistersView() {
         return RegistersView.load(this.viewModel.processorProperty());
     }
@@ -731,15 +745,14 @@ public final class MainController {
         return PipelineView.load(this.viewModel.processorProperty());
     }
 
-    private void showView(final Class<? extends View<?, ?>> viewClass,
-            final Supplier<? extends View<?, ?>> viewSupplier) {
+    private <V extends View<?, ?>> V showView(final Class<V> viewClass, final Supplier<V> viewSupplier) {
         // Try to find the view in any of the view tab panes
         for (final var tabPane : List.of(this.primarySideBarTabPane, this.secondarySideBarTabPane, this.panelTabPane)) {
             for (final var tab : tabPane.getTabs()) {
                 final var userData = tab.getUserData();
                 if (viewClass.isInstance(userData)) {
                     tabPane.getSelectionModel().select(tab);
-                    return;
+                    return viewClass.cast(userData);
                 }
             }
         }
@@ -751,11 +764,12 @@ public final class MainController {
         final var tabPane = switch (view) {
             case FolderView _, OutlineView _, ReferenceView _ -> this.primarySideBarTabPane;
             case RegistersView _, MemoryView _, PipelineView _ -> this.secondarySideBarTabPane;
-            case ProblemsView _, LogView _, ConsoleView _ -> this.panelTabPane;
+            case ProblemsView _, LogView _, ConsoleView _, SearchView _ -> this.panelTabPane;
             default -> this.primarySideBarTabPane;
         };
         tabPane.getTabs().add(tab);
         tabPane.getSelectionModel().select(tab);
+        return view;
     }
 
     private static void viewCloseRequest(final Event event) {

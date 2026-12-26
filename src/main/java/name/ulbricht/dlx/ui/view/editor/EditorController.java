@@ -176,12 +176,23 @@ public final class EditorController {
         moveCaret(position);
     }
 
-    private void moveCaret(final TextPosition position) {
-        // The text may have been changed since the position was determined
-        final var line = Math.min(position.line(), this.sourceCodeArea.getParagraphCount() - 1);
-        final var column = Math.min(position.column(), this.sourceCodeArea.getPlainText(line).length());
+    void showMatch(final TextPosition match) {
+        requireNonNull(match);
 
-        this.sourceCodeArea.select(TextPos.ofLeading(line, column));
+        this.sourceCodeArea.requestFocus();
+        this.sourceCodeArea.select(limit(match.line(), match.column()),
+                limit(match.line(), match.column() + match.length()));
+    }
+
+    private void moveCaret(final TextPosition position) {
+        this.sourceCodeArea.select(limit(position.line(), position.column()));
+    }
+
+    /// The text may have been changed since the position was determined.
+    private TextPos limit(final int line, final int column) {
+        final var existingLine = Math.min(line, this.sourceCodeArea.getParagraphCount() - 1);
+        return TextPos.ofLeading(existingLine,
+                Math.min(column, this.sourceCodeArea.getPlainText(existingLine).length()));
     }
 
     /// Updates the view model when the user edits the source code.

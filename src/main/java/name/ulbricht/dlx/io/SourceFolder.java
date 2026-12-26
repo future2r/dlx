@@ -3,17 +3,92 @@ package name.ulbricht.dlx.io;
 import static java.util.Objects.requireNonNull;
 
 import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-/// Utility class for creating, renaming and deleting the files and folders of a program.
+/// Utility class for reading, creating, renaming and deleting the files and folders of a program.
 public final class SourceFolder {
 
     // Together the attempts take about two seconds
     private static final int RENAME_ATTEMPTS = 14;
+
+    /// A folder or source file in a folder.
+    ///
+    /// @param path   its path
+    /// @param folder whether it is a folder
+    public record Entry(Path path, boolean folder) {
+
+        // Without the upper and lower case, but still with a fixed order of names that differ only in it
+        private static final Comparator<Entry> ORDER = Comparator
+                .comparing((final Entry entry) -> Boolean.valueOf(!entry.folder))
+                .thenComparing(entry -> nameOf(entry.path).toLowerCase(Locale.ROOT))
+                .thenComparing(entry -> nameOf(entry.path));
+
+        /// Validates the record components.
+        public Entry {
+            requireNonNull(path);
+        }
+    }
+
+    /// Reads the content of a folder without other files, hidden folders and links that lead back.
+    ///
+    /// @param folder the path of the folder
+    /// @return the folders, followed by the source files, each sorted by name
+    /// @throws IOException if the folder cannot be read
+    public static List<Entry> list(final Path folder) throws IOException {
+        final var result = new ArrayList<Entry>();
+        try (var entries = Files.newDirectoryStream(folder)) {
+            for (final var entry : entries) {
+                final var isFolder = Files.isDirectory(entry);
+                if (isFolder ? !isHidden(entry) && !leadsBack(entry, folder) : SourceFile.isSourceFile(entry)) {
+                    result.add(new Entry(entry, isFolder));
+                }
+            }
+        } catch (final DirectoryIteratorException ex) {
+            throw ex.getCause();
+        }
+        result.sort(Entry.ORDER);
+        return result;
+    }
+
+    /// {@return whether an entry is a link to the folder that contains it or to a parent of that
+    /// folder, so that its content would never end}
+    private static boolean leadsBack(final Path entry, final Path folder) {
+        try {
+            final var attributes = Files.readAttributes(entry, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            // A junction on Windows is not a symbolic link, but something other
+            return (attributes.isSymbolicLink() || attributes.isOther())
+                    && folder.toRealPath().startsWith(entry.toRealPath());
+        } catch (IOException _) {
+            return false;
+        }
+    }
+
+    private static boolean isHidden(final Path path) {
+        try {
+            return nameOf(path).startsWith(".") || Files.isHidden(path);
+        } catch (IOException _) {
+            return false;
+        }
+    }
+
+    /// Returns the name of a folder or file; the root of a drive has only its path.
+    ///
+    /// @param path the path of the folder or file
+    /// @return the name
+    public static String nameOf(final Path path) {
+        return path.getFileName() == null ? path.toString() : path.getFileName().toString();
+    }
 
     /// Turns a text into the name of a source file. A missing extension is added.
     ///

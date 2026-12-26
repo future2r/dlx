@@ -194,6 +194,13 @@ public final class EditorView implements View<Parent, EditorViewModel> {
         this.controller.showEditPosition(position);
     }
 
+    /// Selects a match of a search in the editor.
+    ///
+    /// @param match the position and length of the match
+    public void showMatch(final TextPosition match) {
+        this.controller.showMatch(match);
+    }
+
     /// Refreshes the syntax highlighting in the editor.
     public void refreshSyntaxHighlighting() {
         this.controller.refreshSyntaxHighlighting();

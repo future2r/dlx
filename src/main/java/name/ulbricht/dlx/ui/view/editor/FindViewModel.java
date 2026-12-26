@@ -1,6 +1,5 @@
 package name.ulbricht.dlx.ui.view.editor;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,6 +10,7 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import name.ulbricht.dlx.util.TextPosition;
+import name.ulbricht.dlx.util.TextSearch;
 
 /// Finds a text in the lines of a source and replaces it. The matches always belong to the current
 /// source, text and options.
@@ -107,37 +107,8 @@ final class FindViewModel {
     }
 
     private void updateMatches() {
-        final var text = this.query.get();
-        final var found = new ArrayList<TextPosition>();
-        if (!text.isEmpty()) {
-            final var lines = this.source.get().lines().toList();
-            for (var i = 0; i < lines.size(); i++) {
-                findInLine(lines.get(i), i, text, found);
-            }
-        }
-        this.matches.set(List.copyOf(found));
-    }
-
-    private void findInLine(final String line, final int index, final String text, final List<TextPosition> found) {
-        final var length = text.length();
-        var column = 0;
-        while (column <= line.length() - length) {
-            if (line.regionMatches(!this.matchCase.get(), column, text, 0, length)
-                    && (!this.wholeWord.get() || isWholeWord(line, column, column + length))) {
-                found.add(new TextPosition(index, column, length));
-                column += length;
-            } else {
-                column++;
-            }
-        }
-    }
-
-    private static boolean isWholeWord(final String line, final int start, final int end) {
-        return !(start > 0 && isWordPart(line.charAt(start - 1)) && isWordPart(line.charAt(start)))
-                && !(end < line.length() && isWordPart(line.charAt(end - 1)) && isWordPart(line.charAt(end)));
-    }
-
-    private static boolean isWordPart(final char c) {
-        return Character.isLetterOrDigit(c) || c == '_';
+        // A new editor has no source yet
+        final var text = this.source.get() == null ? "" : this.source.get();
+        this.matches.set(new TextSearch(this.query.get(), this.matchCase.get(), this.wholeWord.get()).matches(text));
     }
 }
