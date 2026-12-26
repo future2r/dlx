@@ -21,9 +21,11 @@ import javafx.event.Event;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
+import javafx.scene.control.TreeView;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
@@ -55,6 +57,7 @@ import name.ulbricht.dlx.ui.view.folder.FolderView;
 import name.ulbricht.dlx.ui.view.outline.OutlineItem;
 import name.ulbricht.dlx.ui.view.outline.OutlineTreeTableRowFactory;
 import name.ulbricht.dlx.ui.view.outline.OutlineView;
+import name.ulbricht.dlx.ui.view.problems.ProblemItem;
 import name.ulbricht.dlx.ui.view.problems.ProblemsView;
 import name.ulbricht.dlx.util.TextPosition;
 
@@ -397,6 +400,86 @@ final class MainControllerTest {
         FxToolkit.run(() -> {
             assertEquals("part.s", editor(window).getName());
             assertEquals(new TextPosition(1, 2), editor(window).getEditPosition());
+        });
+    }
+
+    @Test
+    @DisplayName("a missing file is created from its problem, with its folder, and opened")
+    void createMissingInclude() throws Exception {
+        final var window = open("main.s", ".include \"lib/part.s\"\n");
+
+        FxToolkit.call(() -> {
+            final var program = editor(window).getViewModel();
+            selectProblem(window);
+            openMenu(window).fire();
+
+            assertEquals("part.s", editor(window).getName());
+            assertEquals("", Files.readString(this.dir.resolve("lib/part.s")));
+            assertEquals(List.of(), program.getDiagnostics());
+            assertNull(problemsTree(window).getContextMenu());
+            return null;
+        });
+    }
+
+    @Test
+    @DisplayName("the missing file of the clicked problem is created, even if the problems change meanwhile")
+    void createClickedInclude() throws Exception {
+        final var window = open("main.s", ".include \"a.s\"\n.include \"b.s\"\n");
+
+        FxToolkit.run(() -> {
+            problemsTree(window).getSelectionModel().select(2);
+            final var item = openMenu(window);
+            editor(window).getViewModel().refresh();
+            item.fire();
+
+            assertEquals("b.s", editor(window).getName());
+            assertTrue(Files.notExists(this.dir.resolve("a.s")));
+        });
+    }
+
+    @Test
+    @DisplayName("a missing file that was created meanwhile is opened as it is")
+    void createExistingInclude() throws Exception {
+        final var window = open("main.s", ".include \"part.s\"\n");
+
+        FxToolkit.call(() -> {
+            final var program = editor(window).getViewModel();
+            selectProblem(window);
+            Files.writeString(this.dir.resolve("part.s"), "trap 0\n");
+            openMenu(window).fire();
+
+            assertEquals("part.s", editor(window).getName());
+            assertEquals("trap 0\n", Files.readString(this.dir.resolve("part.s")));
+            assertEquals(List.of(), program.getDiagnostics());
+            return null;
+        });
+    }
+
+    @Test
+    @DisplayName("a missing file that cannot be created is reported")
+    void createMissingIncludeFails() throws Exception {
+        Files.writeString(this.dir.resolve("lib"), "a file, not a folder");
+        final var window = open("main.s", ".include \"lib/part.s\"\n");
+
+        FxToolkit.run(() -> {
+            selectProblem(window);
+            final var item = openMenu(window);
+            Platform.runLater(item::fire);
+        });
+
+        MainWindow.waitUntil(() -> Boolean.valueOf(closeMessage("problems.createFile.error")));
+        FxToolkit.run(() -> assertEquals("main.s", editor(window).getName()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "?", ".include \"part.txt\"", ".include \"/part.s\"" })
+    @DisplayName("other problems have no context menu")
+    void problemWithoutMissingFile(final String line) throws Exception {
+        final var window = open("main.s", line + "\n");
+
+        FxToolkit.run(() -> {
+            selectProblem(window);
+            assertNull(problemsTree(window).getContextMenu());
         });
     }
 
@@ -810,6 +893,22 @@ final class MainControllerTest {
                 .filter(type::isInstance)
                 .map(type::cast)
                 .findFirst().orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static TreeView<ProblemItem> problemsTree(final MainWindow window) {
+        return (TreeView<ProblemItem>) view(window, ProblemsView.class).getRoot().getChildrenUnmodifiable().getFirst();
+    }
+
+    private static MenuItem openMenu(final MainWindow window) {
+        final var menu = problemsTree(window).getContextMenu();
+        menu.getOnShowing().handle(new WindowEvent(menu, WindowEvent.WINDOW_SHOWING));
+        return menu.getItems().getFirst();
+    }
+
+    private static void selectProblem(final MainWindow window) {
+        final var tree = problemsTree(window);
+        tree.getSelectionModel().select(tree.getRoot().getChildren().getFirst().getChildren().getFirst());
     }
 
     private static void showIncludedPosition(final MainWindow window) {

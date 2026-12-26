@@ -715,6 +715,7 @@ public final class MainController {
     private ProblemsView createProblemsView() {
         final var view = ProblemsView.load(this.editorTabs.getSourceOrigins());
         view.setOnTextPosition(this.editorTabs::showTextPosition);
+        view.setOnCreateFile(this.editorTabs::createAndOpen);
         return view;
     }
 

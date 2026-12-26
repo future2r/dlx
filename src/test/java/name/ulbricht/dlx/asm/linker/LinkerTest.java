@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import name.ulbricht.dlx.asm.Diagnostic;
+import name.ulbricht.dlx.io.SourceFile;
 
 @DisplayName("Linker")
 final class LinkerTest {
@@ -132,6 +133,8 @@ final class LinkerTest {
             final var linked = new Linker().link(UUID.randomUUID(), masterPath, source, BufferProvider.NONE);
 
             assertSingleError(linked, "Cannot find include file");
+            assertEquals(SourceFile.canonicalPath(dir.resolve("missing.s")),
+                    linked.diagnostics().getFirst().missingFile());
         }
 
         @Test

@@ -2,6 +2,9 @@ package name.ulbricht.dlx.ui.view.problems;
 
 import static java.util.Objects.requireNonNull;
 
+import java.nio.file.Path;
+import java.util.function.Consumer;
+
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -84,5 +87,12 @@ public final class ProblemsView implements View<Parent, ProblemsViewModel> {
     /// @param handler the event handler to set
     public void setOnTextPosition(final EventHandler<TextPositionEvent> handler) {
         this.controller.setOnTextPosition(handler);
+    }
+
+    /// Sets the handler that creates a file that a program includes but that does not exist.
+    ///
+    /// @param handler receives the path of the missing file
+    public void setOnCreateFile(final Consumer<Path> handler) {
+        this.controller.setOnCreateFile(handler);
     }
 }

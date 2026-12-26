@@ -76,7 +76,7 @@ final class EditorTabs implements FolderActions {
     /// @param saveFileChooser the dialog for saving a file
     /// @param userPreferences the preferences with the recent files and folder
     /// @param window          supplies the owner of the dialogs, which exists only after the view is shown
-    /// @param onSaved         called after an editor was saved to a file
+    /// @param onSaved         called after an editor was saved to a file or a missing file was created
     EditorTabs(final TabPane tabPane, final FileChooser openFileChooser, final FileChooser saveFileChooser,
             final UserPreferences userPreferences, final Supplier<Window> window, final Runnable onSaved) {
         this.tabPane = requireNonNull(tabPane);
@@ -279,6 +279,27 @@ final class EditorTabs implements FolderActions {
                         .showAndWait();
             }
         });
+    }
+
+    /// Creates an empty file that a program includes, with the folders it needs, and opens it. If
+    /// the file exists by now, it is only opened.
+    ///
+    /// @param file the canonical path of the file
+    void createAndOpen(final Path file) {
+        try {
+            if (Files.exists(file)) {
+                refreshDependents(List.of(file));
+            } else {
+                Files.createDirectories(file.getParent());
+                createFile(file);
+            }
+        } catch (final IOException ex) {
+            Alerts.error(this.window.get(), Messages.getString("problems.createFile.error").formatted(ex.getMessage()))
+                    .showAndWait();
+            return;
+        }
+        this.onSaved.run();
+        open(file);
     }
 
     /// Opens a file that was open before the application was closed. The recent files stay as they

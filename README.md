@@ -36,7 +36,8 @@ packaging use it).
 - Unaligned access to words and half-words aborts the program.
 - `.include "relative/path.s"` splices in another source file. The path is relative to the including file, or to the
   open folder if that file has never been saved; absolute paths are rejected, cycles are reported. A file may be
-  included more than once. If it is open in the editor, the linker uses the live buffer.
+  included more than once. If it is open in the editor, the linker uses the live buffer. A missing file can be created
+  from the context menu of its entry in the Problems view.
 
 ## Releases
 

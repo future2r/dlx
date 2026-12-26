@@ -177,7 +177,7 @@ public final class Linker {
         // An open editor still has the text of a deleted file
         if (!Files.exists(canonical) && state.buffers.sourceFor(canonical).isEmpty()) {
             state.diagnostics.add(linkerError(inc.directive(), parent.id(),
-                    "Cannot find include file: " + resolved));
+                    "Cannot find include file: " + resolved, canonical));
             return null;
         }
         if (state.stack.contains(canonical)) {
@@ -256,9 +256,14 @@ public final class Linker {
     }
 
     private static Diagnostic linkerError(final Token at, final UUID sourceId, final String message) {
+        return linkerError(at, sourceId, message, null);
+    }
+
+    private static Diagnostic linkerError(final Token at, final UUID sourceId, final String message,
+            final Path missingFile) {
         final var pos = at.pos();
         return new Diagnostic(Diagnostic.Stage.LINKING, Diagnostic.Severity.ERROR, sourceId,
-                new TextPosition(pos.line(), pos.column(), at.raw().length()), message);
+                new TextPosition(pos.line(), pos.column(), at.raw().length()), message, missingFile);
     }
 
     /// Mutable bookkeeping shared across the recursive resolution walk.

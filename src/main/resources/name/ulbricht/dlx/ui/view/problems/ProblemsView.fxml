@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.ContextMenu?>
+<?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.TreeView?>
 <?import javafx.scene.layout.StackPane?>
 <?import name.ulbricht.dlx.ui.view.problems.ProblemsTreeCellFactory?>
@@ -10,6 +12,11 @@
 
     <fx:define>
         <ProblemsViewModel fx:id="viewModel"/>
+        <ContextMenu fx:id="missingFileMenu" onShowing="#handleMenuShowing">
+            <items>
+                <MenuItem text="%problems.createFile.text" onAction="#handleCreateFile"/>
+            </items>
+        </ContextMenu>
     </fx:define>
 
     <TreeView fx:id="problemsTreeView" showRoot="false">
