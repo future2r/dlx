@@ -4,6 +4,8 @@ import static java.util.Objects.requireNonNull;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.NavigableSet;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import javafx.application.Platform;
@@ -12,6 +14,8 @@ import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringProperty;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
 import javafx.scene.layout.VBox;
@@ -21,6 +25,7 @@ import jfx.incubator.scene.control.richtext.LineEnding;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
+import name.ulbricht.dlx.asm.Diagnostic;
 import name.ulbricht.dlx.asm.format.LineEdit;
 import name.ulbricht.dlx.asm.format.SourceFormatter;
 import name.ulbricht.dlx.ui.i18n.Messages;
@@ -71,6 +76,8 @@ public final class EditorController {
     private boolean updatingFromView;
 
     private final ReadOnlyObjectWrapper<TextPosition> editPosition = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyStringWrapper problem = new ReadOnlyStringWrapper("");
+    private ProblemTip problemTip;
     private final ReadOnlyBooleanWrapper hasSelection = new ReadOnlyBooleanWrapper();
     private Subscription sourceSubscription = Subscription.EMPTY;
     private Subscription diagnosticsSubscription = Subscription.EMPTY;
@@ -92,6 +99,9 @@ public final class EditorController {
         this.editPosition.bind(
                 this.sourceCodeArea.caretPositionProperty().map(pos -> new TextPosition(pos.index(), pos.offset()))
                         .orElse(new TextPosition(0, 0)));
+        this.editPosition.subscribe(this::updateProblem);
+        this.problemTip = new ProblemTip(this.sourceCodeArea,
+                (line, column) -> problemMessages(line, column, column + 1, "\n"));
 
         // Track whether the editor has a non-empty selection
         this.hasSelection.bind(Bindings.createBooleanBinding(
@@ -158,6 +168,10 @@ public final class EditorController {
 
     TextPosition getEditPosition() {
         return editPositionProperty().get();
+    }
+
+    ReadOnlyStringProperty problemProperty() {
+        return this.problem.getReadOnlyProperty();
     }
 
     ReadOnlyBooleanProperty undoableProperty() {
@@ -299,6 +313,41 @@ public final class EditorController {
         moveCaret(position);
     }
 
+    /// Moves the caret to the next problem, after the last one to the first.
+    void showNextProblem() {
+        final var positions = problemPositions();
+        final var next = positions.higher(getEditPosition());
+        if (!positions.isEmpty()) {
+            showEditPosition(next == null ? positions.first() : next);
+        }
+    }
+
+    /// Moves the caret to the previous problem, before the first one to the last.
+    void showPreviousProblem() {
+        final var positions = problemPositions();
+        final var previous = positions.lower(getEditPosition());
+        if (!positions.isEmpty()) {
+            showEditPosition(previous == null ? positions.last() : previous);
+        }
+    }
+
+    private NavigableSet<TextPosition> problemPositions() {
+        return this.decorator.problemPositions(this.sourceCodeArea.getParagraphCount(),
+                this.sourceCodeArea::getPlainText);
+    }
+
+    /// Shows the message of the problem at the caret, also directly behind it.
+    private void updateProblem() {
+        final var position = getEditPosition();
+        this.problem.set(problemMessages(position.line(), position.column() - 1, position.column() + 1, "; "));
+    }
+
+    private String problemMessages(final int line, final int start, final int end, final String separator) {
+        return line >= this.sourceCodeArea.getParagraphCount() ? ""
+                : this.decorator.problems(line, this.sourceCodeArea.getPlainText(line), start, end).stream()
+                        .map(Diagnostic::message).distinct().collect(Collectors.joining(separator));
+    }
+
     void showMatch(final TextPosition match) {
         requireNonNull(match);
 
@@ -369,6 +418,8 @@ public final class EditorController {
             this.codeModel.fireStyleChangeEvent(TextPos.ofLeading(Math.min(lines.getMin(), last), 0),
                     this.codeModel.getEndOfParagraphTextPos(Math.min(lines.getMax(), last)));
         });
+        this.problemTip.hide();
+        updateProblem();
     }
 
     private static LineEnding lineEndingOf(final String source) {

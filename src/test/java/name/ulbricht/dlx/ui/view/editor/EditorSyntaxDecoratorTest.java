@@ -54,6 +54,24 @@ final class EditorSyntaxDecoratorTest {
         assertEquals(5, lines.getMax());
     }
 
+    @Test
+    @DisplayName("problems are found by their underlined characters")
+    void problems() {
+        final var decorator = new EditorSyntaxDecorator();
+        final var first = problem(Diagnostic.Severity.ERROR, 0, 4, 2);
+        final var empty = problem(Diagnostic.Severity.ERROR, 1, 0, 0);
+        decorator.setDiagnostics(List.of(first, empty, problem(Diagnostic.Severity.ERROR, 7, 0, 1)));
+
+        assertEquals(List.of(), decorator.problems(0, "add r1", 3, 4));
+        assertEquals(List.of(first), decorator.problems(0, "add r1", 4, 5));
+        assertEquals(List.of(first), decorator.problems(0, "add r1", 5, 7));
+        assertEquals(List.of(), decorator.problems(0, "add r1", 6, 7));
+        assertEquals(List.of(empty), decorator.problems(1, "", -1, 1));
+
+        assertEquals(List.of(new TextPosition(0, 4), new TextPosition(1, 0)),
+                List.copyOf(decorator.problemPositions(2, index -> index == 0 ? "add r1" : "")));
+    }
+
     private static Diagnostic problem(final Diagnostic.Severity severity, final int line, final int column,
             final int length) {
         return new Diagnostic(Diagnostic.Stage.PARSING, severity, SOURCE_ID, new TextPosition(line, column, length),

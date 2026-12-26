@@ -101,6 +101,8 @@ public final class MainController {
     private Label programCounterLabel;
     @FXML
     private Label editPositionLabel;
+    @FXML
+    private Label problemLabel;
 
     @FXML
     private CheckMenuItem mainProgramMenuItem;
@@ -613,6 +615,16 @@ public final class MainController {
     }
 
     @FXML
+    private void handleNextProblem() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::showNextProblem);
+    }
+
+    @FXML
+    private void handlePreviousProblem() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::showPreviousProblem);
+    }
+
+    @FXML
     private void handleToggleComment() {
         this.editorTabs.getActiveEditor().ifPresent(EditorView::toggleComment);
     }
@@ -911,12 +923,15 @@ public final class MainController {
         // Unbind from the old editor
         this.editPositionLabel.textProperty().unbind();
         this.editPositionLabel.setText("");
+        this.problemLabel.textProperty().unbind();
+        this.problemLabel.setText("");
         // Bind to new editor
         if (newEditorView != null) {
             this.editPositionLabel.textProperty().bind(newEditorView.editPositionProperty()
                     .map(pos -> Messages.getString("main.editPosition.pattern").formatted(
                             Integer.valueOf(pos.displayLine()),
                             Integer.valueOf(pos.displayColumn()))));
+            this.problemLabel.textProperty().bind(newEditorView.problemProperty());
         }
     }
 

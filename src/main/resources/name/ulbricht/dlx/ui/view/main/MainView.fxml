@@ -122,6 +122,8 @@
             <MenuItem text="%main.menu.edit.findPrevious.text" accelerator="Shift+F3" onAction="#handleFindPrevious" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.replace.text" accelerator="Ctrl+H" onAction="#handleReplace" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.goToLine.text" accelerator="Ctrl+G" onAction="#handleGoToLine" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.nextProblem.text" accelerator="F8" onAction="#handleNextProblem" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.previousProblem.text" accelerator="Shift+F8" onAction="#handlePreviousProblem" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.findInFiles.text" accelerator="Ctrl+Shift+F" onAction="#handleFindInFiles"/>
             <SeparatorMenuItem/>
             <Menu fx:id="linesMenu" text="%main.menu.edit.lines.text">
@@ -368,20 +370,21 @@
     <!-- status bar-->
     <HBox styleClass="status-bar">
 
-        <Label fx:id="statusLabel">
+        <Label fx:id="statusLabel" minWidth="-Infinity">
             <graphic>
                 <fx:include source="/name/ulbricht/dlx/ui/icon/developer_board_16_regular.fxml"/>
             </graphic>
         </Label>
 
         <Separator orientation="VERTICAL"/>
-        <Label fx:id="cyclesLabel"/>
+        <Label fx:id="cyclesLabel" minWidth="-Infinity"/>
 
         <Separator orientation="VERTICAL"/>
-        <Label fx:id="programCounterLabel"/>
+        <Label fx:id="programCounterLabel" minWidth="-Infinity"/>
 
         <Separator orientation="VERTICAL"/>
-        <Label fx:id="editPositionLabel"/>
+        <Label fx:id="editPositionLabel" minWidth="-Infinity"/>
+        <Label fx:id="problemLabel"/>
     </HBox>
 
 </VBox>

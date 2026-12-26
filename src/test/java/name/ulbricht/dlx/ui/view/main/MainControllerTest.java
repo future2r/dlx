@@ -26,6 +26,7 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
@@ -119,6 +120,28 @@ final class MainControllerTest {
 
         window.fire(RESET);
         assertEquals(List.of(LOAD, RESET), enabled(window));
+    }
+
+    @Test
+    @DisplayName("only the message of a problem is shortened in a narrow status bar")
+    void statusBar() throws Exception {
+        final var window = open("main.s", ".text\nadd oops\n");
+        FxToolkit.run(() -> { });
+        FxToolkit.run(() -> {
+            window.menuItem("main.menu.edit.nextProblem.text").fire();
+            final var root = window.scene().getRoot();
+            root.applyCss();
+            root.resize(450, 600);
+            root.layout();
+
+            for (final var id : List.of("#statusLabel", "#cyclesLabel", "#programCounterLabel", "#editPositionLabel")) {
+                final var label = (Label) root.lookup(id);
+                assertTrue(label.getWidth() >= label.prefWidth(-1), id);
+            }
+            final var problem = (Label) root.lookup("#problemLabel");
+            assertFalse(problem.getText().isEmpty());
+            assertTrue(problem.getWidth() < problem.prefWidth(-1));
+        });
     }
 
     @Test

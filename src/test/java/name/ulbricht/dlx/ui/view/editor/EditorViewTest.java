@@ -83,6 +83,39 @@ final class EditorViewTest {
         assertEquals(List.of("j nowhere"), underlined(view));
     }
 
+    @Test
+    @DisplayName("the next and the previous problem are shown in turn, with their messages")
+    void showProblems(@TempDir final Path dir) throws Exception {
+        final var view = load(dir, ".text\nadd r1, oops, r3\ntrap 0\nnop oops\n");
+        FxToolkit.run(() -> { });
+        FxToolkit.run(() -> {
+            final var positions = view.getViewModel().getDiagnostics().stream()
+                    .map(diagnostic -> diagnostic.pos().line()).distinct().toList();
+            assertEquals(List.of(1, 3), positions);
+
+            view.showNextProblem();
+            final var first = view.getEditPosition();
+            assertEquals(1, first.line());
+            assertEquals(view.getViewModel().getDiagnostics().getFirst().message(), view.problemProperty().get());
+            view.showNextProblem();
+            assertEquals(3, view.getEditPosition().line());
+            view.showNextProblem();
+            assertEquals(first, view.getEditPosition());
+            view.showPreviousProblem();
+            assertEquals(3, view.getEditPosition().line());
+            view.showPreviousProblem();
+            assertEquals(first, view.getEditPosition());
+
+            codeArea(view).clear();
+        });
+        FxToolkit.run(() -> assertEquals("", view.problemProperty().get()));
+        FxToolkit.run(() -> {
+            view.showNextProblem();
+            view.showPreviousProblem();
+            assertEquals(new TextPosition(0, 0), view.getEditPosition());
+        });
+    }
+
     /// {@return the text of the lines that are drawn with an underlined error}
     private static List<String> underlined(final EditorView view) throws Exception {
         // The marks are updated after the edit

@@ -1,10 +1,13 @@
 package name.ulbricht.dlx.ui.view.editor;
 
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.util.Optional;
+import java.util.TreeSet;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -29,6 +32,7 @@ import name.ulbricht.dlx.asm.lexer.RightParenToken;
 import name.ulbricht.dlx.asm.lexer.StringLiteralToken;
 import name.ulbricht.dlx.asm.lexer.Token;
 import name.ulbricht.dlx.asm.lexer.UnknownToken;
+import name.ulbricht.dlx.util.TextPosition;
 
 /// Syntax decorator for the editor's code area. It also underlines the problems.
 final class EditorSyntaxDecorator implements SyntaxDecorator {
@@ -40,6 +44,9 @@ final class EditorSyntaxDecorator implements SyntaxDecorator {
     /// @param style  the name of the style
     record Mark(int start, int length, String style) {
     }
+
+    private static final Comparator<TextPosition> TEXT_ORDER = Comparator.comparingInt(TextPosition::line)
+            .thenComparingInt(TextPosition::column);
 
     private Map<Integer, List<Diagnostic>> diagnostics = Map.of();
 
@@ -57,6 +64,49 @@ final class EditorSyntaxDecorator implements SyntaxDecorator {
                         .mapToInt(Integer::intValue).summaryStatistics());
     }
 
+    /// Finds the problems of a part of a line.
+    ///
+    /// @param index the index of the line
+    /// @param line  the text of the line
+    /// @param start the first character
+    /// @param end   the character behind the last one
+    /// @return the problems with an underlined character there, or all problems of an empty line
+    List<Diagnostic> problems(final int index, final String line, final int start, final int end) {
+        final var tokens = tokenize(line, index);
+        return problems(index).stream()
+                .filter(diagnostic -> mark(diagnostic, line, tokens)
+                        .map(mark -> Boolean.valueOf(mark.start() < end && mark.start() + mark.length() > start))
+                        .orElse(Boolean.TRUE).booleanValue())
+                .toList();
+    }
+
+    /// {@return the positions where underlined parts begin, in the order of the text}
+    ///
+    /// @param lineCount the number of lines
+    /// @param lines     gives the text of a line
+    NavigableSet<TextPosition> problemPositions(final int lineCount, final IntFunction<String> lines) {
+        final var positions = new TreeSet<>(TEXT_ORDER);
+        for (final var index : this.diagnostics.keySet()) {
+            // The problems can be older than the text
+            if (index.intValue() < lineCount) {
+                final var line = lines.apply(index.intValue());
+                final var tokens = tokenize(line, index.intValue());
+                problems(index.intValue()).stream()
+                        .map(diagnostic -> mark(diagnostic, line, tokens).map(Mark::start).orElse(Integer.valueOf(0)))
+                        .forEach(column -> positions.add(new TextPosition(index.intValue(), column.intValue())));
+            }
+        }
+        return positions;
+    }
+
+    private List<Diagnostic> problems(final int index) {
+        return this.diagnostics.getOrDefault(Integer.valueOf(index), List.of());
+    }
+
+    private static List<Token> tokenize(final String line, final int index) {
+        return new Lexer(LexerMode.HIGHLIGHTING).tokenizeLine(line, index);
+    }
+
     /// Finds the parts of a line to underline. A problem without a length belongs to the token at
     /// its position, and one behind the text, where something is missing, to the last character.
     ///
@@ -65,25 +115,23 @@ final class EditorSyntaxDecorator implements SyntaxDecorator {
     /// @param tokens the tokens of the line
     /// @return the parts to underline
     List<Mark> marks(final int index, final String line, final List<Token> tokens) {
-        final var marks = new ArrayList<Mark>();
-        for (final var diagnostic : this.diagnostics.getOrDefault(Integer.valueOf(index), List.of())) {
-            final var pos = diagnostic.pos();
-            final var length = pos.length() > 0 ? pos.length()
-                    : tokens.stream().filter(token -> token.pos().column() == pos.column())
-                            .mapToInt(token -> token.raw().length()).max().orElse(0);
-            var start = pos.column();
-            var end = Math.min(start + length, line.length());
-            if (start >= end) {
-                end = line.stripTrailing().length();
-                start = end - 1;
-            }
-            // An empty line has nothing to underline
-            if (start >= 0) {
-                marks.add(new Mark(start, end - start,
-                        diagnostic.severity() == Diagnostic.Severity.ERROR ? "code-error" : "code-warning"));
-            }
+        return problems(index).stream().flatMap(diagnostic -> mark(diagnostic, line, tokens).stream()).toList();
+    }
+
+    private static Optional<Mark> mark(final Diagnostic diagnostic, final String line, final List<Token> tokens) {
+        final var pos = diagnostic.pos();
+        final var length = pos.length() > 0 ? pos.length()
+                : tokens.stream().filter(token -> token.pos().column() == pos.column())
+                        .mapToInt(token -> token.raw().length()).max().orElse(0);
+        var start = pos.column();
+        var end = Math.min(start + length, line.length());
+        if (start >= end) {
+            end = line.stripTrailing().length();
+            start = end - 1;
         }
-        return marks;
+        // An empty line has nothing to underline
+        return start < 0 ? Optional.empty() : Optional.of(new Mark(start, end - start,
+                diagnostic.severity() == Diagnostic.Severity.ERROR ? "code-error" : "code-warning"));
     }
 
     @Override
@@ -94,8 +142,7 @@ final class EditorSyntaxDecorator implements SyntaxDecorator {
         final var line = model.getPlainText(index);
 
         // Use the lexer in highlighting mode to get the tokens of the line
-        final var lexer = new Lexer(LexerMode.HIGHLIGHTING);
-        final var tokens = lexer.tokenizeLine(line, index);
+        final var tokens = tokenize(line, index);
 
         // Handle all the tokens
         for (final var token : tokens) {

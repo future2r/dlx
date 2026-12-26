@@ -23,6 +23,10 @@
     -fx-spacing: 0.5em;
 }
 
+#problemLabel {
+    -fx-text-fill: -dlx-orange;
+}
+
 #statusLabel .fluent-icon-regular {
     -fx-fill: -dlx-orange;
 

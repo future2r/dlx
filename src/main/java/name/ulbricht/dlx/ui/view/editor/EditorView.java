@@ -122,6 +122,21 @@ public final class EditorView implements View<Parent, EditorViewModel> {
         return this.controller.getEditPosition();
     }
 
+    /// {@return the messages of the problems at the caret, or an empty text}
+    public ReadOnlyStringProperty problemProperty() {
+        return this.controller.problemProperty();
+    }
+
+    /// Moves the caret to the next problem, after the last one to the first.
+    public void showNextProblem() {
+        this.controller.showNextProblem();
+    }
+
+    /// Moves the caret to the previous problem, before the first one to the last.
+    public void showPreviousProblem() {
+        this.controller.showPreviousProblem();
+    }
+
     /// {@return a read-only property indicating whether undo is available}
     public ReadOnlyBooleanProperty undoableProperty() {
         return this.controller.undoableProperty();
