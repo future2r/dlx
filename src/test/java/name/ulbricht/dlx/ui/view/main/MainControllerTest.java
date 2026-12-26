@@ -2,6 +2,7 @@ package name.ulbricht.dlx.ui.view.main;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,6 +22,7 @@ import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
@@ -71,6 +73,7 @@ import name.ulbricht.dlx.util.TextPosition;
 final class MainControllerTest {
 
     private static final String LOAD = "main.menu.build.compileAndLoad.text";
+    private static final String MAIN_PROGRAM = "main.menu.build.mainProgram.text";
     private static final String RUN = "main.menu.run.run.text";
     private static final String PAUSE = "main.menu.run.pause.text";
     private static final String STEP = "main.menu.run.step.text";
@@ -251,6 +254,51 @@ final class MainControllerTest {
 
     private static int problems(final MainWindow window) {
         return editor(window).getViewModel().getDiagnostics().size();
+    }
+
+    @Test
+    @DisplayName("the main program is compiled whatever tab is selected, until its tab is closed")
+    void mainProgram() throws Exception {
+        final var part = Files.writeString(this.dir.resolve("part.s"), ".text\nj end\n");
+        final var window = open("main.s", ".include \"part.s\"\n.text\nend: trap 0\n");
+        final var tabs = window.controller().getEditorTabs();
+        final var main = FxToolkit.call(() -> editor(window));
+        final var item = (CheckMenuItem) window.menuItem(MAIN_PROGRAM);
+        window.fire(MAIN_PROGRAM);
+        assertTrue(item.isSelected());
+
+        FxToolkit.run(() -> tabs.open(part));
+        assertFalse(item.isSelected());
+        assertEquals(List.of("main.s"), mainTabs(window));
+        // On its own, the included file has a missing label
+        window.fire(LOAD);
+        assertNotNull(main.getViewModel().getCompiledProgram());
+        assertTrue(window.isEnabled(RUN));
+
+        FxToolkit.run(() -> window.tabs().filter(tab -> tab.getUserData() == main).findFirst()
+                .ifPresent(tab -> tab.getTabPane().getTabs().remove(tab)));
+        assertEquals("part.s", FxToolkit.call(() -> tabs.getProgramEditor().orElseThrow().getName()));
+    }
+
+    @Test
+    @DisplayName("another main program replaces the first one, and choosing it again ends this")
+    void changeMainProgram() throws Exception {
+        final var other = Files.writeString(this.dir.resolve("other.s"), ".text\n");
+        final var window = open("main.s", ".text\n");
+        window.fire(MAIN_PROGRAM);
+        FxToolkit.run(() -> window.controller().getEditorTabs().open(other));
+
+        window.fire(MAIN_PROGRAM);
+        assertEquals(List.of("other.s"), mainTabs(window));
+
+        window.fire(MAIN_PROGRAM);
+        assertEquals(List.of(), mainTabs(window));
+    }
+
+    /// {@return the titles of the tabs that are marked as the main program}
+    private static List<String> mainTabs(final MainWindow window) throws Exception {
+        return FxToolkit.call(() -> window.tabs().filter(tab -> tab.getStyleClass().contains("main-program"))
+                .map(Tab::getText).toList());
     }
 
     @Test
@@ -853,7 +901,7 @@ final class MainControllerTest {
         final var b = Files.writeString(this.dir.resolve("b.s"), ".text\n");
         final var window = open("main.s", ".text\n");
         final var recentFiles = List.copyOf(ViewServices.userPreferences().getRecentFiles());
-        ViewServices.userPreferences().putSession(new Session(List.of(a, this.dir.resolve("gone.s"), b), a));
+        ViewServices.userPreferences().putSession(new Session(List.of(a, this.dir.resolve("gone.s"), b), a, b));
 
         final var stage = show(window);
         MainWindow.waitUntil(() -> Boolean.valueOf(names(window).size() == 3));
@@ -863,7 +911,7 @@ final class MainControllerTest {
         assertEquals(recentFiles, ViewServices.userPreferences().getRecentFiles());
 
         FxToolkit.run(() -> window.controller().windowHiding(new WindowEvent(stage, WindowEvent.WINDOW_HIDING)));
-        assertEquals(new Session(List.of(this.dir.resolve("main.s"), a, b), a),
+        assertEquals(new Session(List.of(this.dir.resolve("main.s"), a, b), a, b),
                 ViewServices.userPreferences().getSession());
     }
 
@@ -875,7 +923,7 @@ final class MainControllerTest {
             final var tab = window.tabs().filter(t -> t.getUserData() instanceof EditorView).findFirst().orElseThrow();
             tab.getTabPane().getTabs().remove(tab);
         });
-        ViewServices.userPreferences().putSession(new Session(List.of(this.dir.resolve("gone.s")), null));
+        ViewServices.userPreferences().putSession(new Session(List.of(this.dir.resolve("gone.s")), null, null));
 
         show(window);
         MainWindow.waitUntil(() -> Boolean.valueOf(names(window).size() == 1));
@@ -895,9 +943,10 @@ final class MainControllerTest {
         final var restored = new AtomicBoolean();
 
         FxToolkit.run(() -> session.restore(
-                new Session(List.of(away, unreadable, this.dir.resolve("gone.s")), away), () -> restored.set(true)));
+                new Session(List.of(away, unreadable, this.dir.resolve("gone.s")), away, away),
+                () -> restored.set(true)));
         MainWindow.waitUntil(() -> Boolean.valueOf(restored.get()));
-        assertEquals(new Session(List.of(main), main), FxToolkit.call(session::getSession));
+        assertEquals(new Session(List.of(main), main, null), FxToolkit.call(session::getSession));
     }
 
     @Test
@@ -918,15 +967,17 @@ final class MainControllerTest {
         }, Platform::runLater);
         final var restored = new AtomicBoolean();
 
-        FxToolkit.run(() -> session.restore(new Session(List.of(slow, b), slow), () -> restored.set(true)));
+        FxToolkit.run(() -> session.restore(new Session(List.of(slow, b), slow, slow), () -> restored.set(true)));
         MainWindow.waitUntil(() -> Boolean.valueOf(restored.get()));
         assertEquals(List.of("main.s", "b.s"), names(window));
         assertEquals(List.of(this.dir.resolve("main.s"), b, slow), FxToolkit.call(session::getSession).files());
+        assertEquals(slow, FxToolkit.call(session::getSession).mainFile());
 
         held.getFirst().run();
         MainWindow.waitUntil(() -> Boolean.valueOf(names(window).size() == 3));
         assertEquals("main.s", FxToolkit.call(() -> editor(window).getName()));
         assertEquals(3, FxToolkit.call(session::getSession).files().size());
+        assertEquals("slow.s", FxToolkit.call(() -> tabs.getMainEditor().orElseThrow().getName()));
     }
 
     private static void type(final EditorView editor, final String source) {

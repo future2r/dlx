@@ -35,6 +35,8 @@ packaging use it).
   error. Most instructions read their 16-bit field as signed, so an address above 32767 is loaded with `lhi` and `ori`.
 - The editor underlines problems while typing. After a short pause it also reports what only the compiler finds, such as
   a missing label, unless there are other errors. A file that another open program includes is checked as a part of it.
+- Compile and Load translates the program of the selected tab, or the one chosen with "Use as Main Program" in the Build
+  menu. Its tab has a bold title, and it stays chosen until its tab is closed.
 - Unaligned access to words and half-words aborts the program.
 - `.include "relative/path.s"` splices in another source file. The path is relative to the including file, or to the
   open folder if that file has never been saved; absolute paths are rejected, cycles are reported. A file may be

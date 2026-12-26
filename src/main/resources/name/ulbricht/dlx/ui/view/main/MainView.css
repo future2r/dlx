@@ -77,3 +77,8 @@
 .tab-pane .tab-header-area .tab-header-background {
     -fx-background-color: transparent;
 }
+
+/* the program that is compiled whatever tab is selected */
+.tab-pane .tab.main-program .tab-label {
+    -fx-font-weight: bold;
+}

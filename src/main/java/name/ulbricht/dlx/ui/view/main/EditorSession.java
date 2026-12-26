@@ -33,6 +33,8 @@ final class EditorSession {
     private final Executor uiExecutor;
     // Files that have not answered yet; closing the application now must not lose them
     private final Set<Path> waiting = new LinkedHashSet<>();
+    // The main program of the restored session, or `null`
+    private Path mainFile;
 
     /// Creates the session of the editor tabs.
     ///
@@ -51,8 +53,11 @@ final class EditorSession {
         final var files = new LinkedHashSet<>(this.editorTabs.getEditors().stream()
                 .map(EditorView::getViewModel).map(EditorViewModel::getFile).filter(Objects::nonNull).toList());
         files.addAll(this.waiting);
+        final var main = this.editorTabs.getMainEditor();
         return new Session(List.copyOf(files), this.editorTabs.getActiveEditor()
-                .map(EditorView::getViewModel).map(EditorViewModel::getFile).orElse(null));
+                .map(EditorView::getViewModel).map(EditorViewModel::getFile).orElse(null),
+                main.isEmpty() && this.waiting.contains(this.mainFile) ? this.mainFile
+                        : main.map(EditorView::getViewModel).map(EditorViewModel::getFile).orElse(null));
     }
 
     /// Opens the files of a session. Those that do not exist, are out of reach or cannot be read do
@@ -67,6 +72,7 @@ final class EditorSession {
             return;
         }
         this.waiting.addAll(session.files());
+        this.mainFile = session.mainFile();
         final var checks = new LinkedHashMap<Path, FutureTask<Boolean>>();
         for (final var file : this.waiting) {
             final var check = new FutureTask<>(() -> Boolean.valueOf(Files.isRegularFile(file)));
@@ -107,6 +113,10 @@ final class EditorSession {
             this.waiting.remove(file);
             if (exists.booleanValue()) {
                 this.editorTabs.restore(file, select);
+                // The user may already have chosen another main program
+                if (file.equals(this.mainFile) && this.editorTabs.getMainEditor().isEmpty()) {
+                    this.editorTabs.findEditor(file).ifPresent(this.editorTabs::setMainEditor);
+                }
             }
         });
     }

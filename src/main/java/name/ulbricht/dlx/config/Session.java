@@ -7,10 +7,11 @@ import java.util.List;
 ///
 /// @param files      the files in the order of their tabs
 /// @param activeFile the file of the selected tab, or `null` if that had no file
-public record Session(List<Path> files, Path activeFile) {
+/// @param mainFile   the file of the main program, or `null` if there was none or it had no file
+public record Session(List<Path> files, Path activeFile, Path mainFile) {
 
     /// A session without any files.
-    public static final Session EMPTY = new Session(List.of(), null);
+    public static final Session EMPTY = new Session(List.of(), null, null);
 
     /// Creates the record with a copy of the list.
     public Session {

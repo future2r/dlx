@@ -64,6 +64,7 @@ public final class UserPreferences {
 
     private static final String SESSION_NODE = "session";
     private static final String SESSION_ACTIVE_KEY = "active";
+    private static final String SESSION_MAIN_KEY = "main";
 
     private static final String FILES_COUNT_KEY = "count";
 
@@ -241,9 +242,12 @@ public final class UserPreferences {
     public Session getSession() {
         final var node = this.preferences.node(SESSION_NODE);
         final var files = loadFiles(node);
-        final var active = node.get(SESSION_ACTIVE_KEY, null);
-        return new Session(files, files.stream().filter(file -> file.toString().equals(active)).findFirst()
-                .orElse(null));
+        return new Session(files, findFile(files, node.get(SESSION_ACTIVE_KEY, null)),
+                findFile(files, node.get(SESSION_MAIN_KEY, null)));
+    }
+
+    private static Path findFile(final List<Path> files, final String path) {
+        return files.stream().filter(file -> file.toString().equals(path)).findFirst().orElse(null);
     }
 
     /// Saves the files that are open when the application is closed.
@@ -254,10 +258,15 @@ public final class UserPreferences {
 
         final var node = this.preferences.node(SESSION_NODE);
         persistFiles(node, session.files());
-        if (session.activeFile() == null) {
-            node.remove(SESSION_ACTIVE_KEY);
+        putFile(node, SESSION_ACTIVE_KEY, session.activeFile());
+        putFile(node, SESSION_MAIN_KEY, session.mainFile());
+    }
+
+    private static void putFile(final Preferences node, final String key, final Path file) {
+        if (file == null) {
+            node.remove(key);
         } else {
-            node.put(SESSION_ACTIVE_KEY, session.activeFile().toString());
+            node.put(key, file.toString());
         }
     }
 

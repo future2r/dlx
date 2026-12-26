@@ -55,6 +55,8 @@ final class EditorTabs implements FolderActions {
 
     private static final System.Logger LOG = System.getLogger(EditorTabs.class.getName());
 
+    private static final String MAIN_PROGRAM_STYLE = "main-program";
+
     /// How long an action waits for files that are being checked. The window does not respond meanwhile.
     private static final Duration CHECK_LIMIT = Duration.ofSeconds(2);
 
@@ -69,6 +71,7 @@ final class EditorTabs implements FolderActions {
     private final Runnable onSaved;
 
     private final ReadOnlyObjectWrapper<EditorView> activeEditor = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyObjectWrapper<EditorView> mainEditor = new ReadOnlyObjectWrapper<>();
     private final ObservableList<SourceOrigin> sourceOrigins = FXCollections.observableArrayList();
     private final ObservableList<SourceOrigin> unmodifiableSourceOrigins = FXCollections
             .unmodifiableObservableList(this.sourceOrigins);
@@ -123,6 +126,43 @@ final class EditorTabs implements FolderActions {
         return Optional.ofNullable(this.activeEditor.get());
     }
 
+    /// {@return a read-only property with the editor of the main program, or `null` if the program of
+    /// the selected tab is compiled}
+    ReadOnlyObjectProperty<EditorView> mainEditorProperty() {
+        return this.mainEditor.getReadOnlyProperty();
+    }
+
+    /// {@return the editor of the main program, if the user has chosen one}
+    Optional<EditorView> getMainEditor() {
+        return Optional.ofNullable(this.mainEditor.get());
+    }
+
+    /// Chooses the program that is compiled whatever tab is selected. Closing its tab ends this.
+    ///
+    /// @param editor the editor of the program, or `null` to compile the one of the selected tab
+    void setMainEditor(final EditorView editor) {
+        this.mainEditor.set(editor);
+        for (final var tab : this.tabPane.getTabs()) {
+            tab.getStyleClass().remove(MAIN_PROGRAM_STYLE);
+            if (editor != null && tab.getUserData() == editor) {
+                tab.getStyleClass().add(MAIN_PROGRAM_STYLE);
+            }
+        }
+    }
+
+    /// {@return the editor of the program to compile: the main program or else the one of the
+    /// selected tab}
+    Optional<EditorView> getProgramEditor() {
+        return getMainEditor().or(this::getActiveEditor);
+    }
+
+    /// {@return the editor of a file, if it is open}
+    ///
+    /// @param file the file to look for
+    Optional<EditorView> findEditor(final Path file) {
+        return findTab(file).flatMap(EditorTabs::getEditor);
+    }
+
     /// {@return the editors of all tabs}
     List<EditorView> getEditors() {
         return this.tabPane.getTabs().stream()
@@ -148,12 +188,12 @@ final class EditorTabs implements FolderActions {
         });
     }
 
-    /// Waits for the running checks of the files that the program of the active editor consists of,
-    /// but together not longer than the limit.
-    void finishActiveChecks() {
+    /// Waits for the running checks of the files that the program to compile consists of, but
+    /// together not longer than the limit.
+    void finishProgramChecks() {
         final var start = System.nanoTime();
         final var finished = new HashSet<EditorViewModel>();
-        var next = getActiveEditor().map(EditorView::getViewModel);
+        var next = getProgramEditor().map(EditorView::getViewModel);
         while (next.isPresent()) {
             next.get().finishCheck(CHECK_LIMIT.minusNanos(System.nanoTime() - start));
             finished.add(next.get());
@@ -162,13 +202,13 @@ final class EditorTabs implements FolderActions {
         }
     }
 
-    /// {@return an open editor of a file that the program of the active editor includes}
+    /// {@return an open editor of a file that the program to compile includes}
     ///
     /// @param except the editors to leave out
     private Optional<EditorViewModel> findIncluded(final Set<EditorViewModel> except) {
-        return getActiveEditor().map(EditorView::getViewModel).flatMap(active -> getEditors().stream()
+        return getProgramEditor().map(EditorView::getViewModel).flatMap(program -> getEditors().stream()
                 .map(EditorView::getViewModel)
-                .filter(editor -> !except.contains(editor) && active.dependsOn(editor::hasFile))
+                .filter(editor -> !except.contains(editor) && program.dependsOn(editor::hasFile))
                 .findFirst());
     }
 
@@ -435,7 +475,12 @@ final class EditorTabs implements FolderActions {
         while (change.next()) {
             if (change.wasRemoved()) {
                 for (final var tab : change.getRemoved()) {
-                    getEditor(tab).ifPresent(view -> detachEditor(view.getViewModel()));
+                    getEditor(tab).ifPresent(view -> {
+                        detachEditor(view.getViewModel());
+                        if (view == this.mainEditor.get()) {
+                            setMainEditor(null);
+                        }
+                    });
                 }
             }
             if (change.wasAdded()) {

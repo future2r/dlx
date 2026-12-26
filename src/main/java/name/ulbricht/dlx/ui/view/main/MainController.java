@@ -19,6 +19,7 @@ import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
@@ -96,6 +97,9 @@ public final class MainController {
     private Label programCounterLabel;
     @FXML
     private Label editPositionLabel;
+
+    @FXML
+    private CheckMenuItem mainProgramMenuItem;
 
     private Window window;
     private Subscription colorSchemeSubscription = Subscription.EMPTY;
@@ -200,6 +204,9 @@ public final class MainController {
     }
 
     private void configureBuildActions() {
+        this.editorTabs.activeEditorProperty().subscribe(_ -> updateMainProgramMenuItem());
+        this.editorTabs.mainEditorProperty().subscribe(_ -> updateMainProgramMenuItem());
+
         // Compile needs open editor
         this.canCompile.bind(this.editorTabs.activeEditorProperty().isNotNull());
 
@@ -634,6 +641,20 @@ public final class MainController {
         showView(ConsoleView.class, ConsoleView::load);
     }
 
+    private void updateMainProgramMenuItem() {
+        this.mainProgramMenuItem.setSelected(isMainProgramActive());
+    }
+
+    private boolean isMainProgramActive() {
+        final var main = this.editorTabs.getMainEditor();
+        return main.isPresent() && main.equals(this.editorTabs.getActiveEditor());
+    }
+
+    @FXML
+    private void handleMainProgram() {
+        this.editorTabs.setMainEditor(isMainProgramActive() ? null : this.editorTabs.getActiveEditor().orElse(null));
+    }
+
     @FXML
     private void handleCompile() {
         if (isCanCompile()) {
@@ -848,8 +869,8 @@ public final class MainController {
     }
 
     private Optional<CompiledProgram> compile() {
-        this.editorTabs.finishActiveChecks();
-        return this.editorTabs.getActiveEditor().map(editorView -> {
+        this.editorTabs.finishProgramChecks();
+        return this.editorTabs.getProgramEditor().map(editorView -> {
             if (editorView.getViewModel().compile()) {
                 return editorView.getViewModel().getCompiledProgram();
             }

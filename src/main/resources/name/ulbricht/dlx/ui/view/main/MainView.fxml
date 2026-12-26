@@ -2,6 +2,7 @@
 
 <?import java.net.URL?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckMenuItem?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Menu?>
 <?import javafx.scene.control.MenuBar?>
@@ -150,6 +151,8 @@
                     <fx:include source="/name/ulbricht/dlx/ui/icon/flash_sparkle_16_regular.fxml" styleClass="fluent-icon-orange"/>
                 </graphic>
             </MenuItem>
+            <SeparatorMenuItem/>
+            <CheckMenuItem fx:id="mainProgramMenuItem" text="%main.menu.build.mainProgram.text" onAction="#handleMainProgram" disable="${!controller.canCompile}"/>
         </Menu>
 
         <!-- run menu -->
