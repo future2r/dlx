@@ -160,7 +160,6 @@ public final class EditorController {
 
     void requestFocus() {
         this.sourceCodeArea.requestFocus();
-        this.sourceCodeArea.moveDocumentStart();
     }
 
     ReadOnlyObjectProperty<TextPosition> editPositionProperty() {

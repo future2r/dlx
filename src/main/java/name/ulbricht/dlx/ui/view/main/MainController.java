@@ -600,6 +600,11 @@ public final class MainController {
     }
 
     @FXML
+    private void handleClose() {
+        this.editorTabs.closeActive();
+    }
+
+    @FXML
     private void handlePreferences() {
         PreferencesView.dialog(this.window).showAndWait();
     }

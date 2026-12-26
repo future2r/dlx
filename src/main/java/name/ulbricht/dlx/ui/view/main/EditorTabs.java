@@ -19,8 +19,8 @@ import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
-
 import javafx.animation.PauseTransition;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -386,6 +386,18 @@ final class EditorTabs implements FolderActions {
         } catch (final IOException ex) {
             LOG.log(System.Logger.Level.WARNING, "Cannot open " + file + " again", ex);
         }
+    }
+
+    /// Closes the active editor and gives the focus to the one that becomes active. The user can
+    /// cancel this if there are changes.
+    void closeActive() {
+        final var tab = this.tabPane.getSelectionModel().getSelectedItem();
+        getEditor(tab).filter(this::confirmSaveIfDirty).ifPresent(editorView -> {
+            this.tabPane.getTabs().remove(tab);
+            editorView.dispose();
+            // The editor of a tab that was just selected cannot get the focus yet
+            Platform.runLater(() -> getActiveEditor().ifPresent(EditorView::requestFocus));
+        });
     }
 
     private Optional<Tab> findTab(final Path file) {

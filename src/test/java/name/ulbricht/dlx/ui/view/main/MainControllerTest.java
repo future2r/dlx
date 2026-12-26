@@ -471,6 +471,44 @@ final class MainControllerTest {
         });
     }
 
+    @ParameterizedTest
+    @CsvSource({ "NO, 1", "CANCEL_CLOSE, 2" })
+    @DisplayName("closing the active tab asks for changes and leaves the other one")
+    void closeTab(final ButtonBar.ButtonData answer, final int remaining) throws Exception {
+        final var window = open("main.s", ".text\n");
+        window.fire("main.menu.file.new.text");
+        FxToolkit.run(() -> {
+            type(editor(window), CHANGED);
+            answerDialog(answer);
+            window.menuItem("main.menu.file.close.text").fire();
+            assertEquals(remaining, window.controller().getEditorTabs().getEditors().size());
+        });
+    }
+
+    @Test
+    @DisplayName("the editor below a closed tab keeps its position")
+    void closeKeepsPosition() throws Exception {
+        final var window = open("main.s", ".text\ntrap 0\n");
+        final var position = new TextPosition(1, 3);
+        FxToolkit.run(() -> {
+            assertEquals(new TextPosition(0, 0), editor(window).getEditPosition());
+            editor(window).showEditPosition(position);
+        });
+        window.fire("main.menu.file.new.text");
+        window.fire("main.menu.file.close.text");
+        FxToolkit.run(() -> { });
+        FxToolkit.run(() -> assertEquals(position, editor(window).getEditPosition()));
+    }
+
+    @Test
+    @DisplayName("the last tab can be closed, then there is nothing to close")
+    void closeLastTab() throws Exception {
+        final var window = open("main.s", ".text\n");
+        window.fire("main.menu.file.close.text");
+        assertEquals(List.of(), window.controller().getEditorTabs().getEditors());
+        assertFalse(window.isEnabled("main.menu.file.close.text"));
+    }
+
     @Test
     @DisplayName("closing right after returning to the window asks about the source of a deleted file")
     void closeDuringCheck() throws Exception {

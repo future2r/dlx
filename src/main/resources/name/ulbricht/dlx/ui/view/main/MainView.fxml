@@ -74,6 +74,7 @@
                 </graphic>
             </MenuItem>
             <MenuItem text="%main.menu.file.saveAs.text" accelerator="Ctrl+Shift+S" onAction="#handleSaveAs" disable="${!controller.canSaveAs}"/>
+            <MenuItem text="%main.menu.file.close.text" accelerator="Ctrl+W" onAction="#handleClose" disable="${!controller.canSaveAs}"/>
             <SeparatorMenuItem/>
             <MenuItem text="%main.menu.file.preferences.text" onAction="#handlePreferences">
                 <graphic>
@@ -138,17 +139,17 @@
 
         <!-- view menu -->
         <Menu text="%main.menu.view.text">
-            <MenuItem text="%main.menu.view.folder.text" onAction="#handleShowFolder"/>
-            <MenuItem text="%main.menu.view.outline.text" onAction="#handleShowOutline"/>
-            <MenuItem text="%main.menu.view.reference.text" onAction="#handleShowReference"/>
+            <MenuItem text="%main.menu.view.folder.text" accelerator="Alt+1" onAction="#handleShowFolder"/>
+            <MenuItem text="%main.menu.view.outline.text" accelerator="Alt+2" onAction="#handleShowOutline"/>
+            <MenuItem text="%main.menu.view.reference.text" accelerator="Alt+3" onAction="#handleShowReference"/>
             <SeparatorMenuItem/>
-            <MenuItem text="%main.menu.view.registers.text" onAction="#handleShowRegisters"/>
-            <MenuItem text="%main.menu.view.memory.text" onAction="#handleShowMemory"/>
-            <MenuItem text="%main.menu.view.pipeline.text" onAction="#handleShowPipeline"/>
+            <MenuItem text="%main.menu.view.registers.text" accelerator="Alt+4" onAction="#handleShowRegisters"/>
+            <MenuItem text="%main.menu.view.memory.text" accelerator="Alt+5" onAction="#handleShowMemory"/>
+            <MenuItem text="%main.menu.view.pipeline.text" accelerator="Alt+6" onAction="#handleShowPipeline"/>
             <SeparatorMenuItem/>
-            <MenuItem text="%main.menu.view.problems.text" onAction="#handleShowProblems"/>
-            <MenuItem text="%main.menu.view.console.text" onAction="#handleShowConsole"/>
-            <MenuItem text="%main.menu.view.log.text" onAction="#handleShowLog"/>
+            <MenuItem text="%main.menu.view.problems.text" accelerator="Alt+7" onAction="#handleShowProblems"/>
+            <MenuItem text="%main.menu.view.console.text" accelerator="Alt+8" onAction="#handleShowConsole"/>
+            <MenuItem text="%main.menu.view.log.text" accelerator="Alt+9" onAction="#handleShowLog"/>
             <SeparatorMenuItem/>
             <MenuItem text="%main.menu.view.increaseFontSize.text" accelerator="Ctrl+Plus" onAction="#handleIncreaseFontSize"/>
             <MenuItem text="%main.menu.view.decreaseFontSize.text" accelerator="Ctrl+Minus" onAction="#handleDecreaseFontSize"/>
