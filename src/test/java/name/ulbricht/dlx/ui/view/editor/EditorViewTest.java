@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javafx.scene.Scene;
@@ -23,7 +24,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import name.ulbricht.dlx.asm.linker.BufferProvider;
+import name.ulbricht.dlx.config.EditorFont;
 import name.ulbricht.dlx.ui.FxToolkit;
+import name.ulbricht.dlx.ui.util.FontUtil;
 import name.ulbricht.dlx.util.TextPosition;
 
 @SuppressWarnings("static-method")
@@ -81,6 +84,26 @@ final class EditorViewTest {
         assertEquals(List.of(), underlined(view));
         FxToolkit.run(() -> assertFalse(view.getViewModel().compile()));
         assertEquals(List.of("j nowhere"), underlined(view));
+    }
+
+    @Test
+    @DisplayName("all parts of the text have the font of the editor")
+    void setFont(@TempDir final Path dir) throws Exception {
+        final var view = load(dir, "start: add r1, r2, r3 ; comment\n.data\n");
+        final var fonts = FxToolkit.call(() -> {
+            final var scene = new Scene(view.getRoot(), 400, 300);
+            final var font = FontUtil.toFont(new EditorFont("Courier New", 20));
+            view.setFont(font);
+            scene.getRoot().applyCss();
+            scene.getRoot().layout();
+            assertEquals(font, codeArea(view).getFont());
+
+            return view.getRoot().lookupAll("Text").stream().filter(Text.class::isInstance).map(Text.class::cast)
+                    .filter(text -> List.of("start:", "add", "r1", "; comment", ".data").contains(text.getText()))
+                    .map(text -> text.getFont().getFamily() + text.getFont().getSize()).toList();
+        });
+        assertEquals(5, fonts.size());
+        assertEquals(1, Set.copyOf(fonts).size(), fonts.toString());
     }
 
     @Test

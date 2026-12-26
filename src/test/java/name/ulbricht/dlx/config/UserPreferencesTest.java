@@ -28,6 +28,19 @@ final class UserPreferencesTest {
     }
 
     @Test
+    @DisplayName("the editor font is stored, and an invalid size is limited")
+    void editorFont() {
+        assertEquals(EditorFont.DEFAULT, this.prefs.getEditorFont());
+
+        final var font = new EditorFont("Courier New", 20);
+        this.prefs.putEditorFont(font);
+        assertEquals(font, new UserPreferences().getEditorFont());
+
+        Preferences.userRoot().node("name/ulbricht/dlx").putInt("editorFontSize", 1000);
+        assertEquals(EditorFont.MAX_SIZE, this.prefs.getEditorFont().size());
+    }
+
+    @Test
     @DisplayName("getStageState returns default normal state when nothing saved")
     void stageStateDefaultByDefault() {
         final var result = this.prefs.getStageState("main");

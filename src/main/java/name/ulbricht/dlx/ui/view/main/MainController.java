@@ -26,6 +26,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -34,6 +35,7 @@ import javafx.stage.WindowEvent;
 import javafx.util.Subscription;
 import jfx.incubator.scene.control.richtext.CodeArea;
 import name.ulbricht.dlx.asm.compiler.CompiledProgram;
+import name.ulbricht.dlx.config.EditorFont;
 import name.ulbricht.dlx.config.UserPreferences;
 import name.ulbricht.dlx.ui.DlxApp;
 import name.ulbricht.dlx.ui.i18n.Messages;
@@ -62,6 +64,9 @@ import name.ulbricht.dlx.util.TextPosition;
 
 /// Controller for the main application view.
 public final class MainController {
+
+    // The distance of a notch of the mouse wheel in pixels
+    private static final double WHEEL_STEP = 40;
 
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
 
@@ -110,6 +115,8 @@ public final class MainController {
     private Menu linesMenu;
 
     private Window window;
+    // How far the wheel was turned with the shortcut key held, not yet enough for a step
+    private double zoomDistance;
     private Subscription colorSchemeSubscription = Subscription.EMPTY;
     private Subscription focusSubscription = Subscription.EMPTY;
 
@@ -185,6 +192,52 @@ public final class MainController {
                 event.consume();
             }
         });
+        configureZoom();
+    }
+
+    /// Besides the shortcuts of the menu, the font size follows the number pad, the plus sign of a
+    /// keyboard that has it on the key of the equals sign, and the mouse wheel.
+    private void configureZoom() {
+        this.mainRoot.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.isShortcutDown() && !event.isAltDown()) {
+                switch (event.getCode()) {
+                    case EQUALS, ADD -> handleIncreaseFontSize();
+                    case SUBTRACT -> handleDecreaseFontSize();
+                    case NUMPAD0 -> handleResetFontSize();
+                    default -> {
+                        return;
+                    }
+                }
+                event.consume();
+            }
+        });
+        this.editorsTabPane.addEventFilter(ScrollEvent.SCROLL, event -> {
+            if (event.isShortcutDown()) {
+                event.consume();
+                zoom(event);
+            } else {
+                this.zoomDistance = 0;
+            }
+        });
+    }
+
+    private void zoom(final ScrollEvent event) {
+        // After the fingers have left a touchpad, it scrolls on
+        if (event.isInertia()) {
+            return;
+        }
+        // The other direction starts anew
+        this.zoomDistance = event.getDeltaY() * this.zoomDistance < 0 ? event.getDeltaY()
+                : this.zoomDistance + event.getDeltaY();
+        if (Math.abs(this.zoomDistance) >= WHEEL_STEP) {
+            changeFontSize((int) Math.signum(this.zoomDistance));
+            this.zoomDistance = 0;
+        }
+    }
+
+    private void changeFontSize(final int difference) {
+        final var font = this.userPreferences.getEditorFont();
+        this.userPreferences.putEditorFont(font.withSize(font.size() + difference));
     }
 
     private static void toggleTabClosingPolicy(final TabPane tabPane) {
@@ -198,6 +251,8 @@ public final class MainController {
                 _ -> Platform.runLater(this::updateOpenRecentMenu));
         this.userPreferences.addPreferenceChangeListener(UserPreferences.THEME_PROPERTY,
                 (final Theme theme) -> Platform.runLater(() -> themeUpdated(theme)));
+        this.userPreferences.addPreferenceChangeListener(UserPreferences.EDITOR_FONT_PROPERTY,
+                (final EditorFont font) -> Platform.runLater(() -> this.editorTabs.setFont(font)));
     }
 
     private void updateOpenRecentMenu() {
@@ -654,6 +709,22 @@ public final class MainController {
         final var view = showView(SearchView.class, this::createSearchView);
         // A tab that was just added or selected cannot get the focus yet
         Platform.runLater(view::requestFocus);
+    }
+
+    @FXML
+    private void handleIncreaseFontSize() {
+        changeFontSize(1);
+    }
+
+    @FXML
+    private void handleDecreaseFontSize() {
+        changeFontSize(-1);
+    }
+
+    @FXML
+    private void handleResetFontSize() {
+        this.userPreferences.putEditorFont(
+                this.userPreferences.getEditorFont().withSize(EditorFont.DEFAULT.size()));
     }
 
     @FXML

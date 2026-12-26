@@ -36,6 +36,9 @@ public final class UserPreferences {
     /// Property name for the recent files preference.
     public static final String RECENT_FILES_PROPERTY = "recentFiles";
 
+    /// Property name for the editor font preference.
+    public static final String EDITOR_FONT_PROPERTY = "editorFont";
+
     /// Property name for the log level preference.
     public static final String LOG_LEVEL_PROPERTY = "logLevel";
 
@@ -55,6 +58,8 @@ public final class UserPreferences {
     private static final String RECENT_DIRECTORY_KEY = RECENT_DIRECTORY_PROPERTY;
     private static final String FOLDER_KEY = "folder";
     private static final String FORMAT_ON_SAVE_KEY = "formatOnSave";
+    private static final String EDITOR_FONT_FAMILY_KEY = "editorFontFamily";
+    private static final String EDITOR_FONT_SIZE_KEY = "editorFontSize";
     private static final String MEMORY_SIZE_KEY = MEMORY_SIZE_PROPERTY;
     private static final String PROCESSOR_SPEED_KEY = PROCESSOR_SPEED_PROPERTY;
     private static final String THEME_KEY = THEME_PROPERTY;
@@ -154,6 +159,23 @@ public final class UserPreferences {
     /// @param formatOnSave whether to format a source before it is saved
     public void putFormatOnSave(final boolean formatOnSave) {
         this.preferences.putBoolean(FORMAT_ON_SAVE_KEY, formatOnSave);
+    }
+
+    /// {@return the font of the editor, or [EditorFont#DEFAULT] if not set}
+    public EditorFont getEditorFont() {
+        final var family = this.preferences.get(EDITOR_FONT_FAMILY_KEY, "");
+        return new EditorFont(family.isBlank() ? EditorFont.DEFAULT.family() : family, EditorFont.DEFAULT.size())
+                .withSize(this.preferences.getInt(EDITOR_FONT_SIZE_KEY, EditorFont.DEFAULT.size()));
+    }
+
+    /// Set the font of the editor.
+    ///
+    /// @param editorFont the font to set, must not be `null`
+    public void putEditorFont(final EditorFont editorFont) {
+        requireNonNull(editorFont);
+        this.preferences.put(EDITOR_FONT_FAMILY_KEY, editorFont.family());
+        this.preferences.putInt(EDITOR_FONT_SIZE_KEY, editorFont.size());
+        notifyPreferenceChangeListeners(EDITOR_FONT_PROPERTY, getEditorFont());
     }
 
     /// {@return the memory size, or [MemorySize#SMALL] if not set or invalid}

@@ -10,6 +10,8 @@ import javafx.scene.control.DialogPane;
 import name.ulbricht.dlx.config.MemorySize;
 import name.ulbricht.dlx.config.ProcessorSpeed;
 import name.ulbricht.dlx.ui.scene.Theme;
+import name.ulbricht.dlx.ui.util.FontUtil;
+import name.ulbricht.dlx.ui.view.ViewServices;
 
 /// Controller for the application preferences.
 public final class PreferencesController {
@@ -29,6 +31,10 @@ public final class PreferencesController {
     private ChoiceBox<MemorySize> memorySizeChoiceBox;
     @FXML
     private CheckBox formatOnSaveCheckBox;
+    @FXML
+    private ChoiceBox<String> fontFamilyChoiceBox;
+    @FXML
+    private ChoiceBox<Integer> fontSizeChoiceBox;
     @FXML
     private ChoiceBox<Theme> themeChoiceBox;
     @FXML
@@ -58,6 +64,13 @@ public final class PreferencesController {
         this.memorySizeChoiceBox.valueProperty().bindBidirectional(this.viewModel.selectedMemorySizeProperty());
 
         this.formatOnSaveCheckBox.selectedProperty().bindBidirectional(this.viewModel.formatOnSaveProperty());
+
+        this.fontFamilyChoiceBox.itemsProperty().bind(this.viewModel.fontFamiliesProperty());
+        this.fontFamilyChoiceBox.valueProperty().bindBidirectional(this.viewModel.selectedFontFamilyProperty());
+        FontUtil.monospacedFamilies().thenAcceptAsync(this.viewModel::addFontFamilies, ViewServices.uiExecutor());
+
+        this.fontSizeChoiceBox.itemsProperty().bind(this.viewModel.fontSizesProperty());
+        this.fontSizeChoiceBox.valueProperty().bindBidirectional(this.viewModel.selectedFontSizeProperty());
 
         this.themeChoiceBox.itemsProperty().bind(this.viewModel.themesProperty());
         this.themeChoiceBox.valueProperty().bindBidirectional(this.viewModel.selectedThemeProperty());

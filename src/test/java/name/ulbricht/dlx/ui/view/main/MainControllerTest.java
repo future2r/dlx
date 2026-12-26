@@ -37,6 +37,8 @@ import javafx.scene.control.TreeView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.PickResult;
+import javafx.scene.input.ScrollEvent;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
@@ -56,6 +58,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import name.ulbricht.dlx.asm.lexer.Lexer;
 import name.ulbricht.dlx.asm.linker.Linker;
 import name.ulbricht.dlx.asm.parser.Parser;
+import name.ulbricht.dlx.config.EditorFont;
 import name.ulbricht.dlx.config.ProcessorSpeed;
 import name.ulbricht.dlx.config.Session;
 import name.ulbricht.dlx.config.UserPreferences;
@@ -120,6 +123,57 @@ final class MainControllerTest {
 
         window.fire(RESET);
         assertEquals(List.of(LOAD, RESET), enabled(window));
+    }
+
+    @Test
+    @DisplayName("keys and the mouse wheel change the font size of all editors")
+    void zoom() throws Exception {
+        final var window = open("main.s", ".text\n");
+        final var size = EditorFont.DEFAULT.size();
+        replaceCharacterKey(window);
+        try {
+            window.fire("main.menu.file.new.text");
+            FxToolkit.run(() -> press(window.scene().getRoot(), KeyCode.ADD, true, false));
+            assertFontSize(size + 1, window);
+            window.fire("main.menu.view.increaseFontSize.text");
+            assertFontSize(size + 2, window);
+            FxToolkit.run(() -> press(window.scene().getRoot(), KeyCode.SUBTRACT, true, false));
+            window.fire("main.menu.view.decreaseFontSize.text");
+            assertFontSize(size, window);
+
+            FxToolkit.run(() -> scroll(window, 25, true));
+            assertFontSize(size, window);
+            FxToolkit.run(() -> scroll(window, 25, true));
+            assertFontSize(size + 1, window);
+            FxToolkit.run(() -> scroll(window, 25, true));
+            FxToolkit.run(() -> scroll(window, -25, true));
+            FxToolkit.run(() -> scroll(window, 400, false));
+            FxToolkit.run(() -> scroll(window, -25, true));
+            assertFontSize(size + 1, window);
+
+            FxToolkit.run(() -> press(window.scene().getRoot(), KeyCode.NUMPAD0, true, false));
+            assertFontSize(size, window);
+        } finally {
+            ViewServices.userPreferences().putEditorFont(EditorFont.DEFAULT);
+        }
+    }
+
+    private static void assertFontSize(final int size, final MainWindow window) throws Exception {
+        FxToolkit.run(() -> { });
+        FxToolkit.run(() -> {
+            final var editors = window.controller().getEditorTabs().getEditors();
+            assertEquals(2, editors.size());
+            window.scene().getRoot().applyCss();
+            editors.forEach(editor -> assertEquals(size,
+                    ((CodeArea) editor.getRoot().lookup("#sourceCodeArea")).getFont().getSize()));
+        });
+    }
+
+    private static void scroll(final MainWindow window, final double distance, final boolean control) {
+        final var root = editor(window).getRoot();
+        Event.fireEvent(root, new ScrollEvent(ScrollEvent.SCROLL, 0, 0, 0, 0, false, control, false, false, true,
+                false, 0, distance, 0, distance, ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, new PickResult(root, 0, 0)));
     }
 
     @Test
@@ -208,9 +262,7 @@ final class MainControllerTest {
     @DisplayName("the keys for lines change the source only in the editor")
     void lineKeys() throws Exception {
         final var window = open("main.s", ".text\ntrap 0\n");
-        // Without a keyboard, the test platform cannot find the key of a character
-        FxToolkit.run(() -> window.menuItem("main.menu.edit.toggleComment.text")
-                .setAccelerator(new KeyCodeCombination(KeyCode.F12)));
+        replaceCharacterKey(window);
         window.fire("main.menu.edit.find.text");
         FxToolkit.run(() -> {
             final var area = (CodeArea) editor(window).getRoot().getChildrenUnmodifiable().getFirst();
@@ -228,6 +280,12 @@ final class MainControllerTest {
         window.fire("main.menu.edit.deleteLines.text");
         window.fire("main.menu.edit.toggleComment.text");
         assertEquals("; .text\ntrap 0\n", FxToolkit.call(() -> editor(window).getViewModel().getSource()));
+    }
+
+    /// Without a keyboard, the test platform cannot find the key of a character.
+    private static void replaceCharacterKey(final MainWindow window) throws Exception {
+        FxToolkit.run(() -> window.menuItem("main.menu.edit.toggleComment.text")
+                .setAccelerator(new KeyCodeCombination(KeyCode.F12)));
     }
 
     private static void press(final Node target, final KeyCode code, final boolean control, final boolean alt) {

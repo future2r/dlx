@@ -30,15 +30,18 @@ import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.text.Font;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import javafx.util.Subscription;
+import name.ulbricht.dlx.config.EditorFont;
 import name.ulbricht.dlx.config.UserPreferences;
 import name.ulbricht.dlx.io.SourceFile;
 import name.ulbricht.dlx.io.SourceFolder;
 import name.ulbricht.dlx.ui.event.TextPositionEvent;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
+import name.ulbricht.dlx.ui.util.FontUtil;
 import name.ulbricht.dlx.ui.view.ViewServices;
 import name.ulbricht.dlx.ui.view.editor.EditorView;
 import name.ulbricht.dlx.ui.view.editor.EditorViewModel;
@@ -69,6 +72,7 @@ final class EditorTabs implements FolderActions {
     private final UserPreferences userPreferences;
     private final Supplier<Window> window;
     private final Runnable onSaved;
+    private Font font;
 
     private final ReadOnlyObjectWrapper<EditorView> activeEditor = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyObjectWrapper<EditorView> mainEditor = new ReadOnlyObjectWrapper<>();
@@ -97,6 +101,8 @@ final class EditorTabs implements FolderActions {
         this.userPreferences = requireNonNull(userPreferences);
         this.window = requireNonNull(window);
         this.onSaved = requireNonNull(onSaved);
+
+        this.font = FontUtil.toFont(userPreferences.getEditorFont());
 
         configureFileChoosers();
         this.typingPause.setOnFinished(_ -> checkPrograms());
@@ -304,6 +310,14 @@ final class EditorTabs implements FolderActions {
         this.openBuffers.setBaseFolder(folder);
     }
 
+    /// Changes the font of all editors.
+    ///
+    /// @param font the new font
+    void setFont(final EditorFont font) {
+        this.font = FontUtil.toFont(font);
+        getEditors().forEach(editor -> editor.setFont(this.font));
+    }
+
     /// Opens a tab with a new program.
     void openNew() {
         add(EditorView.load(this.openBuffers));
@@ -388,6 +402,7 @@ final class EditorTabs implements FolderActions {
     }
 
     private void add(final EditorView editorView, final boolean select) {
+        editorView.setFont(this.font);
         final var tab = ViewTabs.create(editorView);
 
         tab.setOnCloseRequest(event -> {

@@ -149,6 +149,10 @@
             <MenuItem text="%main.menu.view.problems.text" onAction="#handleShowProblems"/>
             <MenuItem text="%main.menu.view.console.text" onAction="#handleShowConsole"/>
             <MenuItem text="%main.menu.view.log.text" onAction="#handleShowLog"/>
+            <SeparatorMenuItem/>
+            <MenuItem text="%main.menu.view.increaseFontSize.text" accelerator="Ctrl+Plus" onAction="#handleIncreaseFontSize"/>
+            <MenuItem text="%main.menu.view.decreaseFontSize.text" accelerator="Ctrl+Minus" onAction="#handleDecreaseFontSize"/>
+            <MenuItem text="%main.menu.view.resetFontSize.text" accelerator="Ctrl+0" onAction="#handleResetFontSize"/>
         </Menu>
 
         <!-- build menu -->

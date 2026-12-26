@@ -11,6 +11,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.Parent;
+import javafx.scene.text.Font;
 import name.ulbricht.dlx.asm.format.LineEdit;
 import name.ulbricht.dlx.asm.linker.BufferProvider;
 import name.ulbricht.dlx.ui.view.View;
@@ -120,6 +121,13 @@ public final class EditorView implements View<Parent, EditorViewModel> {
     /// {@return the current edit position in the editor}
     public TextPosition getEditPosition() {
         return this.controller.getEditPosition();
+    }
+
+    /// Changes the font of the source.
+    ///
+    /// @param font the new font
+    public void setFont(final Font font) {
+        this.controller.setFont(font);
     }
 
     /// {@return the messages of the problems at the caret, or an empty text}
