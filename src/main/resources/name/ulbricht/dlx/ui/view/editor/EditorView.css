@@ -60,3 +60,11 @@
 .code-unknown {
     -fx-fill: -dlx-code-unknown;
 }
+
+.code-error {
+    -fx-stroke: -dlx-red;
+}
+
+.code-warning {
+    -fx-stroke: -dlx-orange;
+}

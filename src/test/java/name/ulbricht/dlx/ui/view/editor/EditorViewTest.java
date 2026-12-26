@@ -6,10 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.text.Text;
 import jfx.incubator.scene.control.richtext.CodeArea;
+import jfx.incubator.scene.control.richtext.TextPos;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,6 +52,50 @@ final class EditorViewTest {
 
             view.redo();
             assertTrue(view.getViewModel().isDirty());
+        });
+    }
+
+    @Test
+    @DisplayName("problems are underlined in the text, and the mark follows every edit")
+    void problems(@TempDir final Path dir) throws Exception {
+        final var view = load(dir, ".text\nadd r1, r2, r3\ntrap 0\n");
+        FxToolkit.run(() -> new Scene(view.getRoot(), 400, 300));
+        assertEquals(List.of(), underlined(view));
+
+        FxToolkit.run(() -> codeArea(view).appendText("add r1, oops, r3\n"));
+        assertEquals(List.of("add r1, oops, r3"), underlined(view));
+
+        FxToolkit.run(() -> codeArea(view).replaceText(TextPos.ZERO, TextPos.ZERO, "\n\n"));
+        assertEquals(List.of("add r1, oops, r3"), underlined(view));
+        assertTrue(view.getViewModel().isDirty());
+
+        // Shorter than the line of the old problem
+        FxToolkit.run(() -> {
+            codeArea(view).clear();
+            codeArea(view).appendText(".text\n");
+        });
+        assertEquals(List.of(), underlined(view));
+
+        // Only the compiler finds a missing label, long after the line was drawn
+        FxToolkit.run(() -> codeArea(view).appendText("j nowhere\n"));
+        assertEquals(List.of(), underlined(view));
+        FxToolkit.run(() -> assertFalse(view.getViewModel().compile()));
+        assertEquals(List.of("j nowhere"), underlined(view));
+    }
+
+    /// {@return the text of the lines that are drawn with an underlined error}
+    private static List<String> underlined(final EditorView view) throws Exception {
+        // The marks are updated after the edit
+        FxToolkit.run(() -> { });
+        return FxToolkit.call(() -> {
+            final var root = view.getRoot();
+            root.applyCss();
+            root.layout();
+            return root.lookupAll(".code-error").stream()
+                    .map(mark -> mark.getParent().getChildrenUnmodifiable().stream()
+                            .filter(Text.class::isInstance).map(text -> ((Text) text).getText())
+                            .collect(Collectors.joining()))
+                    .toList();
         });
     }
 

@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import java.io.IOException;
 
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -42,7 +43,13 @@ public final class EditorController {
     @FXML
     private CodeArea sourceCodeArea;
     private final CodeTextModel codeModel;
-    private final StyledTextModel.Listener codeModelListener = _ -> editedSourceChanged();
+    private final EditorSyntaxDecorator decorator = new EditorSyntaxDecorator();
+    private final StyledTextModel.Listener codeModelListener = change -> {
+        // Underlining a problem changes only the style
+        if (change.isEdit()) {
+            editedSourceChanged();
+        }
+    };
 
     private boolean updatingFromModel;
     private boolean updatingFromView;
@@ -50,11 +57,13 @@ public final class EditorController {
     private final ReadOnlyObjectWrapper<TextPosition> editPosition = new ReadOnlyObjectWrapper<>();
     private final ReadOnlyBooleanWrapper hasSelection = new ReadOnlyBooleanWrapper();
     private Subscription sourceSubscription = Subscription.EMPTY;
+    private Subscription diagnosticsSubscription = Subscription.EMPTY;
+    private boolean diagnosticsChanged;
 
     /// Creates a new editor controller instance.
     public EditorController() {
         this.codeModel = new CodeTextModel();
-        this.codeModel.setDecorator(new EditorSyntaxDecorator());
+        this.codeModel.setDecorator(this.decorator);
         this.codeModel.addListener(this.codeModelListener);
     }
 
@@ -82,6 +91,7 @@ public final class EditorController {
 
         // React on changes of the view model
         this.sourceSubscription = this.viewModel.sourceProperty().subscribe(this::viewModelSourceChanged);
+        this.diagnosticsSubscription = this.viewModel.getDiagnostics().subscribe(this::diagnosticsChanged);
     }
 
     @FXML
@@ -114,6 +124,7 @@ public final class EditorController {
     void dispose() {
         this.findView.dispose();
         this.sourceSubscription.unsubscribe();
+        this.diagnosticsSubscription.unsubscribe();
         this.editPosition.unbind();
         this.hasSelection.unbind();
         this.codeModel.removeListener(this.codeModelListener);
@@ -227,6 +238,25 @@ public final class EditorController {
                 this.updatingFromModel = false;
             }
         }
+    }
+
+    /// Underlines the problems later: they change several times for every edit, and while the code
+    /// area does not know the new text yet.
+    private void diagnosticsChanged() {
+        if (!this.diagnosticsChanged) {
+            this.diagnosticsChanged = true;
+            Platform.runLater(this::underlineProblems);
+        }
+    }
+
+    private void underlineProblems() {
+        this.diagnosticsChanged = false;
+        this.decorator.setDiagnostics(this.viewModel.getDiagnostics()).ifPresent(lines -> {
+            // The old problems can be behind the end of the new text
+            final var last = this.codeModel.size() - 1;
+            this.codeModel.fireStyleChangeEvent(TextPos.ofLeading(Math.min(lines.getMin(), last), 0),
+                    this.codeModel.getEndOfParagraphTextPos(Math.min(lines.getMax(), last)));
+        });
     }
 
     private static LineEnding lineEndingOf(final String source) {
