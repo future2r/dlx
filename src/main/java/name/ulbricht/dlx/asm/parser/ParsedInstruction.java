@@ -16,7 +16,7 @@ import name.ulbricht.dlx.util.TextPosition;
 ///                 absent
 /// @param opcode   the instruction mnemonic, lowercase (e.g. `add`, `lw`)
 /// @param operands the list of parsed operands in source order
-public record ParsedInstruction(UUID sourceId, TextPosition pos, String label, String opcode,
+public record ParsedInstruction(UUID sourceId, TextPosition pos, LabelDefinition label, String opcode,
         List<Operand> operands) implements ParsedElement {
 
     /// Validates and defensively copies the record components.

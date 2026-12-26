@@ -8,10 +8,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import name.ulbricht.dlx.asm.Diagnostic;
 import name.ulbricht.dlx.asm.Instruction;
 import name.ulbricht.dlx.asm.parser.ImmediateOperand;
+import name.ulbricht.dlx.asm.parser.LabelDefinition;
 import name.ulbricht.dlx.asm.parser.LabelImmediateOperand;
 import name.ulbricht.dlx.asm.parser.LabelMemoryOperand;
 import name.ulbricht.dlx.asm.parser.LabelOperand;
@@ -23,6 +25,7 @@ import name.ulbricht.dlx.asm.parser.ParsedProgram;
 import name.ulbricht.dlx.asm.parser.RegisterOperand;
 import name.ulbricht.dlx.simulator.FunctionCode;
 import name.ulbricht.dlx.simulator.OperationCode;
+import name.ulbricht.dlx.util.TextPosition;
 
 /// DLX assembler compiler.
 ///
@@ -75,13 +78,13 @@ public final class Compiler {
 
         var codeAddr = 0;
         for (final var instr : parsed.code()) {
-            registerLabel(instr.label(), instr, codeAddr);
+            registerLabel(instr.label(), codeAddr);
             codeAddr += 4;
         }
 
         var dataAddr = codeSize;
         for (final var decl : parsed.data()) {
-            registerLabel(decl.label(), decl, dataAddr);
+            registerLabel(decl.label(), dataAddr);
             dataAddr = advanceDataAddress(dataAddr, decl);
         }
 
@@ -114,12 +117,13 @@ public final class Compiler {
         return new CompiledProgram(parsed.id(), program, this.diagnostics);
     }
 
-    private void registerLabel(final String label, final ParsedElement element, final int address) {
+    private void registerLabel(final LabelDefinition label, final int address) {
         if (label != null) {
-            if (this.symbols.containsKey(label)) {
-                addError("Duplicate label '" + label + "'", element);
+            if (this.symbols.containsKey(label.name())) {
+                addDiagnostic(Diagnostic.Severity.ERROR, "Duplicate label '" + label.name() + "'", label.sourceId(),
+                        label.pos());
             } else {
-                this.symbols.put(label, Integer.valueOf(address));
+                this.symbols.put(label.name(), Integer.valueOf(address));
             }
         }
     }
@@ -130,11 +134,11 @@ public final class Compiler {
         return switch (decl.directive()) {
             case "word" -> address + 4 * decl.values().size();
             case "half" -> {
-                decl.values().forEach(val -> checkRange(((Integer) val).intValue(), 16, decl));
+                checkRanges(decl, 16);
                 yield address + 2 * decl.values().size();
             }
             case "byte" -> {
-                decl.values().forEach(val -> checkRange(((Integer) val).intValue(), 8, decl));
+                checkRanges(decl, 8);
                 yield address + decl.values().size();
             }
             case "ascii" -> address + stringValue(decl).getBytes(StandardCharsets.UTF_8).length;
@@ -142,7 +146,7 @@ public final class Compiler {
             case "space" -> {
                 final var n = intValue(decl, 0);
                 if (n < 0 || n > MAX_PROGRAM_SIZE - address) {
-                    addError("Invalid size of .space: " + n, decl);
+                    addError("Invalid size of .space: " + n, decl, decl.valuePositions().getFirst());
                     yield address;
                 }
                 yield address + n;
@@ -150,7 +154,8 @@ public final class Compiler {
             case "align" -> {
                 final var n = intValue(decl, 0);
                 if (n < 0 || n > 8) {
-                    addError("Alignment exponent must be between 0 and 8, got " + n, decl);
+                    addError("Alignment exponent must be between 0 and 8, got " + n, decl,
+                            decl.valuePositions().getFirst());
                     yield address;
                 }
                 yield align(address, n);
@@ -283,7 +288,7 @@ public final class Compiler {
             return 0;
         }
         if (offset < Short.MIN_VALUE || offset > Short.MAX_VALUE) {
-            addError("Branch offset out of 16-bit signed range", instr);
+            addError("Branch offset out of 16-bit signed range", instr, instr.operands().get(1).pos());
         }
         return encodeI(opcode.code(), rs1, 0, offset);
     }
@@ -329,7 +334,7 @@ public final class Compiler {
         final var minDist = -(1 << 25);
         final var maxDist = (1 << 25) - 1;
         if (distance < minDist || distance > maxDist) {
-            addError("Jump distance out of 26-bit signed range", instr);
+            addError("Jump distance out of 26-bit signed range", instr, instr.operands().getFirst().pos());
         }
         return encodeJ(opcode.code(), distance);
     }
@@ -351,24 +356,24 @@ public final class Compiler {
         if (op instanceof final RegisterOperand reg) {
             return reg.number();
         }
-        addError("Expected register operand", instr);
+        addError("Expected register operand", instr, op.pos());
         return -1;
     }
 
     private int resolveImmediate(final ParsedInstruction instr, final int index) {
         final var op = instr.operands().get(index);
         if (op instanceof final ImmediateOperand imm) {
-            checkImmediate(instr, imm.value(), imm.hexadecimal());
+            checkImmediate(instr, imm.value(), imm.hexadecimal(), imm.pos());
             return imm.value();
         }
         if (op instanceof final LabelImmediateOperand labelImm) {
-            final var addr = resolveLabel(instr, labelImm.name());
+            final var addr = resolveLabel(instr, labelImm.name(), labelImm.pos());
             if (!UNSIGNED_FIELD_INSTRUCTIONS.contains(instr.opcode())) {
-                checkLabelAddress(instr, labelImm.name(), addr);
+                checkLabelAddress(instr, labelImm.name(), addr, labelImm.pos());
             }
             return addr;
         }
-        addError("Expected immediate or label operand", instr);
+        addError("Expected immediate or label operand", instr, op.pos());
         return 0;
     }
 
@@ -377,32 +382,32 @@ public final class Compiler {
     private int[] resolveMemory(final ParsedInstruction instr, final int index) {
         final var op = instr.operands().get(index);
         if (op instanceof final MemoryOperand mem) {
-            checkImmediate(instr, mem.offset(), mem.hexadecimal());
+            checkImmediate(instr, mem.offset(), mem.hexadecimal(), mem.pos());
             return new int[] { mem.offset(), mem.baseReg() };
         }
         if (op instanceof final LabelMemoryOperand labelMem) {
-            final var addr = resolveLabel(instr, labelMem.offsetLabel());
-            checkLabelAddress(instr, labelMem.offsetLabel(), addr);
+            final var addr = resolveLabel(instr, labelMem.offsetLabel(), labelMem.pos());
+            checkLabelAddress(instr, labelMem.offsetLabel(), addr, labelMem.pos());
             return new int[] { addr, labelMem.baseReg() };
         }
-        addError("Expected memory operand", instr);
+        addError("Expected memory operand", instr, op.pos());
         return null;
     }
 
     private int resolveBranchTarget(final ParsedInstruction instr, final int index, final int instrAddr) {
         final var op = instr.operands().get(index);
         if (op instanceof final LabelOperand label) {
-            final var targetAddr = resolveLabel(instr, label.name());
+            final var targetAddr = resolveLabel(instr, label.name(), label.pos());
             return targetAddr - (instrAddr + 4);
         }
-        addError("Expected label operand", instr);
+        addError("Expected label operand", instr, op.pos());
         return 0;
     }
 
-    private int resolveLabel(final ParsedInstruction instr, final String name) {
+    private int resolveLabel(final ParsedInstruction instr, final String name, final TextPosition pos) {
         final var addr = this.symbols.get(name);
         if (addr == null) {
-            addError("Undefined label '" + name + "'", instr);
+            addError("Undefined label '" + name + "'", instr, pos);
             return 0;
         }
         return addr.intValue();
@@ -437,39 +442,52 @@ public final class Compiler {
         return ((Integer) decl.values().get(index)).intValue();
     }
 
-    private void checkRange(final int value, final int bits, final ParsedElement element) {
+    private void checkRanges(final ParsedDataDeclaration decl, final int bits) {
+        for (var i = 0; i < decl.values().size(); i++) {
+            checkRange(intValue(decl, i), bits, decl, decl.valuePositions().get(i));
+        }
+    }
+
+    private void checkRange(final int value, final int bits, final ParsedElement element, final TextPosition pos) {
         if (value < -(1 << (bits - 1)) || value >= 1 << bits) {
             addDiagnostic(Diagnostic.Severity.WARNING,
-                    "Value " + value + " does not fit into " + bits + " bits and is truncated", element);
+                    "Value " + value + " does not fit into " + bits + " bits and is truncated",
+                    element.sourceId(), pos);
         }
     }
 
     /// A hexadecimal number is taken as a bit pattern, which may use the sign bit.
-    private void checkImmediate(final ParsedInstruction instr, final int value, final boolean hexadecimal) {
-        checkRange(value, 16, instr);
+    private void checkImmediate(final ParsedInstruction instr, final int value, final boolean hexadecimal,
+            final TextPosition pos) {
+        checkRange(value, 16, instr, pos);
         if (!hexadecimal && value > Short.MAX_VALUE && value < 1 << 16
                 && !UNSIGNED_FIELD_INSTRUCTIONS.contains(instr.opcode())) {
             addDiagnostic(Diagnostic.Severity.WARNING, "Value " + value
-                    + " does not fit into a signed 16-bit field and becomes " + (short) value, instr);
+                    + " does not fit into a signed 16-bit field and becomes " + (short) value, instr.sourceId(), pos);
         }
     }
 
     /// The processor extends the sign of the 16-bit field, so a higher address would
     /// become another one.
-    private void checkLabelAddress(final ParsedInstruction instr, final String name, final int addr) {
+    private void checkLabelAddress(final ParsedInstruction instr, final String name, final int addr,
+            final TextPosition pos) {
         if (addr > Short.MAX_VALUE) {
             addDiagnostic(Diagnostic.Severity.WARNING, "Address " + addr + " of label '" + name
-                    + "' does not fit into a signed 16-bit field and is truncated", instr);
+                    + "' does not fit into a signed 16-bit field and is truncated", instr.sourceId(), pos);
         }
     }
 
     private void addError(final String msg, final ParsedElement element) {
-        addDiagnostic(Diagnostic.Severity.ERROR, msg, element);
+        addError(msg, element, element.pos());
     }
 
-    private void addDiagnostic(final Diagnostic.Severity severity, final String msg, final ParsedElement element) {
-        this.diagnostics.add(
-                new Diagnostic(Diagnostic.Stage.COMPILING, severity, element.sourceId(), element.pos(), msg));
+    private void addError(final String msg, final ParsedElement element, final TextPosition pos) {
+        addDiagnostic(Diagnostic.Severity.ERROR, msg, element.sourceId(), pos);
+    }
+
+    private void addDiagnostic(final Diagnostic.Severity severity, final String msg, final UUID sourceId,
+            final TextPosition pos) {
+        this.diagnostics.add(new Diagnostic(Diagnostic.Stage.COMPILING, severity, sourceId, pos, msg));
     }
 
     private boolean hasErrors() {

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import name.ulbricht.dlx.asm.Diagnostic;
@@ -28,6 +30,9 @@ final class ParserTest {
     /// [ParsedInstruction] so equality checks against literal expected
     /// values match.
     private static final UUID SOURCE_ID = UUID.fromString("00000000-0000-0000-0000-0000000000aa");
+
+    /// Stands for the positions of labels, operands and values, which have tests of their own.
+    private static final TextPosition ANYWHERE = new TextPosition(0, 0);
 
     @Nested
     @DisplayName("Segments")
@@ -69,13 +74,11 @@ final class ParserTest {
                     .word 2""");
             assertIterableEquals(
                     List.of(
-                            new ParsedDataDeclaration(SOURCE_ID, pos(0, 0), null, "word", List.of(1)),
-                            new ParsedDataDeclaration(SOURCE_ID, pos(0, 0), null, "word", List.of(2))),
+                            declaration(pos(0, 0), null, "word", List.of(1)),
+                            declaration(pos(0, 0), null, "word", List.of(2))),
                     // note: positions differ — normalise to a fixed pos for comparison
                     program.data().stream()
-                            .map(d -> new ParsedDataDeclaration(SOURCE_ID, pos(0, 0), null,
-                                    d.directive(),
-                                    d.values()))
+                            .map(d -> declaration(pos(0, 0), null, d.directive(), d.values()))
                             .toList());
             assertEquals(1, program.code().size());
             assertEquals("trap", program.code().getFirst().opcode());
@@ -93,8 +96,8 @@ final class ParserTest {
                     .data
                     .word 42""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "word", List.of(42))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "word", List.of(42))),
+                    withoutPositions(program.data()));
             assertTrue(program.code().isEmpty());
         }
 
@@ -105,8 +108,8 @@ final class ParserTest {
                     .data
                     .word 1, 2, 3""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "word", List.of(1, 2, 3))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "word", List.of(1, 2, 3))),
+                    withoutPositions(program.data()));
         }
 
         @Test
@@ -116,8 +119,8 @@ final class ParserTest {
                     .data
                     .word 0xBABE123""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "word", List.of(0xBABE123))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "word", List.of(0xBABE123))),
+                    withoutPositions(program.data()));
         }
 
         @Test
@@ -127,8 +130,8 @@ final class ParserTest {
                     .data
                     .half -1000""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "half", List.of(-1000))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "half", List.of(-1000))),
+                    withoutPositions(program.data()));
         }
 
         @Test
@@ -138,8 +141,8 @@ final class ParserTest {
                     .data
                     .byte 42""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "byte", List.of(42))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "byte", List.of(42))),
+                    withoutPositions(program.data()));
         }
 
         @Test
@@ -149,9 +152,8 @@ final class ParserTest {
                     .data
                     .ascii "Hello, World!" \s""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "ascii",
-                            List.of("Hello, World!"))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "ascii", List.of("Hello, World!"))),
+                    withoutPositions(program.data()));
         }
 
         @Test
@@ -161,8 +163,8 @@ final class ParserTest {
                     .data
                     .asciiz "hi" \s""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "asciiz", List.of("hi"))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "asciiz", List.of("hi"))),
+                    withoutPositions(program.data()));
         }
 
         @Test
@@ -172,8 +174,8 @@ final class ParserTest {
                     .data
                     .space 100""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "space", List.of(100))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "space", List.of(100))),
+                    withoutPositions(program.data()));
         }
 
         @Test
@@ -183,8 +185,8 @@ final class ParserTest {
                     .data
                     .align 4""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 0), null, "align", List.of(4))),
-                    program.data());
+                    List.of(declaration(pos(1, 0), null, "align", List.of(4))),
+                    withoutPositions(program.data()));
         }
 
         @Test
@@ -194,8 +196,8 @@ final class ParserTest {
                     .data
                     op: .word 0""");
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(1, 4), "op", "word", List.of(0))),
-                    program.data());
+                    List.of(declaration(pos(1, 4), "op", "word", List.of(0))),
+                    withoutPositions(program.data()));
         }
     }
 
@@ -211,9 +213,9 @@ final class ParserTest {
                     main:
                     trap 0""");
             assertIterableEquals(
-                    List.of(new ParsedInstruction(SOURCE_ID, pos(2, 0), "main", "trap",
-                            List.of(new ImmediateOperand(0, false)))),
-                    program.code());
+                    List.of(new ParsedInstruction(SOURCE_ID, pos(2, 0), label("main"), "trap",
+                            List.of(new ImmediateOperand(ANYWHERE, 0, false)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -224,9 +226,9 @@ final class ParserTest {
                     foo:
                     bar: trap 0"""));
             assertIterableEquals(
-                    List.of(new ParsedInstruction(SOURCE_ID, pos(2, 5), "bar", "trap",
-                            List.of(new ImmediateOperand(0, false)))),
-                    program.code());
+                    List.of(new ParsedInstruction(SOURCE_ID, pos(2, 5), label("bar"), "trap",
+                            List.of(new ImmediateOperand(ANYWHERE, 0, false)))),
+                    withoutOperandPositions(program.code()));
         }
     }
 
@@ -242,8 +244,8 @@ final class ParserTest {
                     trap 0""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "trap",
-                            List.of(new ImmediateOperand(0, false)))),
-                    program.code());
+                            List.of(new ImmediateOperand(ANYWHERE, 0, false)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -254,9 +256,9 @@ final class ParserTest {
                     add r3, r1, r2""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "add",
-                            List.of(new RegisterOperand(3), new RegisterOperand(1),
-                                    new RegisterOperand(2)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 3), new RegisterOperand(ANYWHERE, 1),
+                                    new RegisterOperand(ANYWHERE, 2)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -267,9 +269,9 @@ final class ParserTest {
                     sub r3, r1, r2""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "sub",
-                            List.of(new RegisterOperand(3), new RegisterOperand(1),
-                                    new RegisterOperand(2)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 3), new RegisterOperand(ANYWHERE, 1),
+                                    new RegisterOperand(ANYWHERE, 2)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -280,9 +282,9 @@ final class ParserTest {
                     addi r2, r1, 10""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "addi",
-                            List.of(new RegisterOperand(2), new RegisterOperand(1),
-                                    new ImmediateOperand(10, false)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 2), new RegisterOperand(ANYWHERE, 1),
+                                    new ImmediateOperand(ANYWHERE, 10, false)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -293,9 +295,9 @@ final class ParserTest {
                     addi r1, r0, str""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "addi",
-                            List.of(new RegisterOperand(1), new RegisterOperand(0),
-                                    new LabelImmediateOperand("str")))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 1), new RegisterOperand(ANYWHERE, 0),
+                                    new LabelImmediateOperand(ANYWHERE, "str")))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -306,9 +308,9 @@ final class ParserTest {
                     addi r2, r1, -5""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "addi",
-                            List.of(new RegisterOperand(2), new RegisterOperand(1),
-                                    new ImmediateOperand(-5, false)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 2), new RegisterOperand(ANYWHERE, 1),
+                                    new ImmediateOperand(ANYWHERE, -5, false)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -319,8 +321,8 @@ final class ParserTest {
                     lw r2, 100(r0)""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "lw",
-                            List.of(new RegisterOperand(2), new MemoryOperand(100, false, 0)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 2), new MemoryOperand(ANYWHERE, 100, false, 0)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -331,9 +333,9 @@ final class ParserTest {
                     lw r1, op(r0)""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "lw",
-                            List.of(new RegisterOperand(1),
-                                    new LabelMemoryOperand("op", 0)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 1),
+                                    new LabelMemoryOperand(ANYWHERE, "op", 0)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -344,8 +346,8 @@ final class ParserTest {
                     lw r1, 8(r3)""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "lw",
-                            List.of(new RegisterOperand(1), new MemoryOperand(8, false, 3)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 1), new MemoryOperand(ANYWHERE, 8, false, 3)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -356,8 +358,8 @@ final class ParserTest {
                     sw 8(r0), r2""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "sw",
-                            List.of(new MemoryOperand(8, false, 0), new RegisterOperand(2)))),
-                    program.code());
+                            List.of(new MemoryOperand(ANYWHERE, 8, false, 0), new RegisterOperand(ANYWHERE, 2)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -368,9 +370,9 @@ final class ParserTest {
                     sw op(r0), r2""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "sw",
-                            List.of(new LabelMemoryOperand("op", 0),
-                                    new RegisterOperand(2)))),
-                    program.code());
+                            List.of(new LabelMemoryOperand(ANYWHERE, "op", 0),
+                                    new RegisterOperand(ANYWHERE, 2)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -381,8 +383,8 @@ final class ParserTest {
                     lhi r1, 0x1234""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "lhi",
-                            List.of(new RegisterOperand(1), new ImmediateOperand(0x1234, true)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 1), new ImmediateOperand(ANYWHERE, 0x1234, true)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -393,9 +395,9 @@ final class ParserTest {
                     lhi r1, str""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "lhi",
-                            List.of(new RegisterOperand(1),
-                                    new LabelImmediateOperand("str")))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 1),
+                                    new LabelImmediateOperand(ANYWHERE, "str")))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -406,9 +408,9 @@ final class ParserTest {
                     ori r1, r1, str""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "ori",
-                            List.of(new RegisterOperand(1), new RegisterOperand(1),
-                                    new LabelImmediateOperand("str")))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 1), new RegisterOperand(ANYWHERE, 1),
+                                    new LabelImmediateOperand(ANYWHERE, "str")))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -419,8 +421,8 @@ final class ParserTest {
                     beqz r1, loop""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "beqz",
-                            List.of(new RegisterOperand(1), new LabelOperand("loop")))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 1), new LabelOperand(ANYWHERE, "loop")))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -431,8 +433,8 @@ final class ParserTest {
                     bnez r2, end""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "bnez",
-                            List.of(new RegisterOperand(2), new LabelOperand("end")))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 2), new LabelOperand(ANYWHERE, "end")))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -443,8 +445,8 @@ final class ParserTest {
                     j loop""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "j",
-                            List.of(new LabelOperand("loop")))),
-                    program.code());
+                            List.of(new LabelOperand(ANYWHERE, "loop")))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -455,8 +457,8 @@ final class ParserTest {
                     jal func""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "jal",
-                            List.of(new LabelOperand("func")))),
-                    program.code());
+                            List.of(new LabelOperand(ANYWHERE, "func")))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -467,8 +469,8 @@ final class ParserTest {
                     jr r31""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "jr",
-                            List.of(new RegisterOperand(31)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 31)))),
+                    withoutOperandPositions(program.code()));
         }
 
         @Test
@@ -479,8 +481,8 @@ final class ParserTest {
                     jalr r1""");
             assertIterableEquals(
                     List.of(new ParsedInstruction(SOURCE_ID, pos(1, 0), null, "jalr",
-                            List.of(new RegisterOperand(1)))),
-                    program.code());
+                            List.of(new RegisterOperand(ANYWHERE, 1)))),
+                    withoutOperandPositions(program.code()));
         }
     }
 
@@ -503,25 +505,25 @@ final class ParserTest {
                         trap 0""");
 
             assertIterableEquals(
-                    List.of(new ParsedDataDeclaration(SOURCE_ID, pos(2, 4), "op", "word", List.of(42))),
-                    program.data());
+                    List.of(declaration(pos(2, 4), "op", "word", List.of(42))),
+                    withoutPositions(program.data()));
 
             assertIterableEquals(
                     List.of(
-                            new ParsedInstruction(SOURCE_ID, pos(5, 4), "main", "lw",
-                                    List.of(new RegisterOperand(1),
-                                            new LabelMemoryOperand("op",
+                            new ParsedInstruction(SOURCE_ID, pos(5, 4), label("main"), "lw",
+                                    List.of(new RegisterOperand(ANYWHERE, 1),
+                                            new LabelMemoryOperand(ANYWHERE, "op",
                                                     0))),
                             new ParsedInstruction(SOURCE_ID, pos(6, 4), null, "addi",
-                                    List.of(new RegisterOperand(2),
-                                            new RegisterOperand(1),
-                                            new ImmediateOperand(10, false))),
+                                    List.of(new RegisterOperand(ANYWHERE, 2),
+                                            new RegisterOperand(ANYWHERE, 1),
+                                            new ImmediateOperand(ANYWHERE, 10, false))),
                             new ParsedInstruction(SOURCE_ID, pos(7, 4), null, "sw",
-                                    List.of(new LabelMemoryOperand("op", 0),
-                                            new RegisterOperand(2))),
+                                    List.of(new LabelMemoryOperand(ANYWHERE, "op", 0),
+                                            new RegisterOperand(ANYWHERE, 2))),
                             new ParsedInstruction(SOURCE_ID, pos(8, 4), null, "trap",
-                                    List.of(new ImmediateOperand(0, false)))),
-                    program.code());
+                                    List.of(new ImmediateOperand(ANYWHERE, 0, false)))),
+                    withoutOperandPositions(program.code()));
         }
     }
 
@@ -600,8 +602,83 @@ final class ParserTest {
         @DisplayName("Empty lines and comments may follow a label")
         void emptyLines() {
             final var program = parse(".text\nfoo:\n\n; comment\ntrap 0");
-            assertEquals("foo", program.code().getFirst().label());
+            assertEquals("foo", program.code().getFirst().label().name());
         }
+    }
+
+    @Nested
+    @DisplayName("Positions")
+    final class Positions {
+
+        @ParameterizedTest
+        @CsvSource({
+            "'add r1, r22, r3', 'r1,r22,r3'", "'addi r1, r0, -5', 'r1,r0,-5'", "'addi r1, r0, str', 'r1,r0,str'",
+            "'lw r2, 100(r0)', 'r2,100'", "'sw op(r0), r2', 'op,r2'", "'beqz r1, Loop', 'r1,Loop'" })
+        @DisplayName("Every operand knows its text, a memory operand its offset")
+        void operands(final String line, final String texts) {
+            final var instruction = parse(".text\n" + line).code().getFirst();
+
+            assertEquals(List.of(texts.split(",")), instruction.operands().stream()
+                    .map(operand -> textAt(line, operand.pos())).toList());
+            assertTrue(instruction.operands().stream().allMatch(operand -> operand.pos().line() == 1));
+        }
+
+        @ParameterizedTest
+        @CsvSource({ "'.word 1, 0x20, 1', '1;0x20;1'", "'.asciiz \"a, b\"', '\"a, b\"'", "'.space 100', '100'" })
+        @DisplayName("Every value of a declaration knows its text")
+        void values(final String line, final String texts) {
+            final var declaration = parse(".data\n" + line).data().getFirst();
+
+            assertEquals(List.of(texts.split(";")), declaration.valuePositions().stream()
+                    .map(position -> textAt(line, position)).toList());
+        }
+
+        @Test
+        @DisplayName("A label knows its own line")
+        void label() {
+            assertEquals(new LabelDefinition(SOURCE_ID, "main", new TextPosition(1, 0, 5)),
+                    parse(".text\nMain:\n\ntrap 0").code().getFirst().label());
+        }
+
+        private static String textAt(final String line, final TextPosition position) {
+            return line.substring(position.column(), position.column() + position.length());
+        }
+    }
+
+    private static LabelDefinition label(final String name) {
+        return new LabelDefinition(SOURCE_ID, name, ANYWHERE);
+    }
+
+    /// {@return a declaration whose label and values have no real positions}
+    private static ParsedDataDeclaration declaration(final TextPosition pos, final String label,
+            final String directive, final List<Object> values) {
+        return new ParsedDataDeclaration(SOURCE_ID, pos, label == null ? null : label(label), directive, values,
+                Collections.nCopies(values.size(), ANYWHERE));
+    }
+
+    private static List<ParsedDataDeclaration> withoutPositions(final List<ParsedDataDeclaration> data) {
+        return data.stream()
+                .map(d -> declaration(d.pos(), d.label() == null ? null : d.label().name(), d.directive(), d.values()))
+                .toList();
+    }
+
+    private static List<ParsedInstruction> withoutOperandPositions(final List<ParsedInstruction> code) {
+        return code.stream()
+                .map(i -> new ParsedInstruction(i.sourceId(), i.pos(),
+                        i.label() == null ? null : label(i.label().name()), i.opcode(),
+                        i.operands().stream().map(ParserTest::withoutPosition).toList()))
+                .toList();
+    }
+
+    private static Operand withoutPosition(final Operand operand) {
+        return switch (operand) {
+            case final RegisterOperand o -> new RegisterOperand(ANYWHERE, o.number());
+            case final ImmediateOperand o -> new ImmediateOperand(ANYWHERE, o.value(), o.hexadecimal());
+            case final LabelImmediateOperand o -> new LabelImmediateOperand(ANYWHERE, o.name());
+            case final LabelOperand o -> new LabelOperand(ANYWHERE, o.name());
+            case final MemoryOperand o -> new MemoryOperand(ANYWHERE, o.offset(), o.hexadecimal(), o.baseReg());
+            case final LabelMemoryOperand o -> new LabelMemoryOperand(ANYWHERE, o.offsetLabel(), o.baseReg());
+        };
     }
 
     private static TextPosition pos(final int line, final int col) {

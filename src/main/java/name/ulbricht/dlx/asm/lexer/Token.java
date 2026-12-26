@@ -15,4 +15,9 @@ public sealed interface Token permits WhitespaceToken, CommentToken, EOLToken, D
 
     /// {@return Original source text, never normalised}
     String raw();
+
+    /// {@return the source position with the length of this token}
+    default TextPosition span() {
+        return new TextPosition(pos().line(), pos().column(), raw().length());
+    }
 }

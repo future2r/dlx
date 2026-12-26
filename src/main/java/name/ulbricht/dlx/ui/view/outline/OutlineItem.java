@@ -11,6 +11,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import name.ulbricht.dlx.asm.parser.ImmediateOperand;
+import name.ulbricht.dlx.asm.parser.LabelDefinition;
 import name.ulbricht.dlx.asm.parser.LabelImmediateOperand;
 import name.ulbricht.dlx.asm.parser.LabelMemoryOperand;
 import name.ulbricht.dlx.asm.parser.LabelOperand;
@@ -36,8 +37,12 @@ public final class OutlineItem {
     static OutlineItem data(final ParsedDataDeclaration data) {
         requireNonNull(data);
 
-        return new OutlineItem(data.sourceId(), data.pos(), data.label(), data.directive(),
+        return new OutlineItem(data.sourceId(), data.pos(), nameOf(data.label()), data.directive(),
                 formatValues(data.values()));
+    }
+
+    private static String nameOf(final LabelDefinition label) {
+        return label == null ? null : label.name();
     }
 
     private static String formatValues(final List<Object> values) {
@@ -59,7 +64,7 @@ public final class OutlineItem {
     static OutlineItem instruction(final ParsedInstruction instruction) {
         requireNonNull(instruction);
 
-        return new OutlineItem(instruction.sourceId(), instruction.pos(), instruction.label(),
+        return new OutlineItem(instruction.sourceId(), instruction.pos(), nameOf(instruction.label()),
                 instruction.opcode(),
                 formatOperands(instruction.operands()));
     }

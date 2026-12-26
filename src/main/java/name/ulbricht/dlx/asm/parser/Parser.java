@@ -57,7 +57,7 @@ public final class Parser {
     private List<ParsedDataDeclaration> data;
     private List<ParsedInstruction> code;
     private List<Diagnostic> diagnostics;
-    private Label pendingLabel;
+    private LabelDefinition pendingLabel;
     private UUID currentSourceId;
 
     /// Parses the linker's output into a [ParsedProgram].
@@ -113,7 +113,7 @@ public final class Parser {
         // prior label-only line
         if (line.get(cursor) instanceof final LabelDefinitionToken ldt) {
             warnUnattached(this.pendingLabel);
-            this.pendingLabel = new Label(this.currentSourceId, ldt);
+            this.pendingLabel = new LabelDefinition(this.currentSourceId, ldt.name(), ldt.span());
             cursor++;
         }
 
@@ -123,7 +123,7 @@ public final class Parser {
         }
 
         final var label = this.pendingLabel;
-        final var labelName = label != null ? label.token().name() : null;
+
         this.pendingLabel = null;
 
         final var token = line.get(cursor);
@@ -134,17 +134,16 @@ public final class Parser {
                 warnUnattached(label);
                 parseSegment(dt, rest);
             }
-            case final DirectiveToken dt -> parseDirective(labelName, dt, rest);
-            case final InstructionToken it -> parseInstruction(labelName, it, rest);
+            case final DirectiveToken dt -> parseDirective(label, dt, rest);
+            case final InstructionToken it -> parseInstruction(label, it, rest);
             default -> addError("Unexpected token", token, token.raw().length());
         }
     }
 
-    private void warnUnattached(final Label label) {
+    private void warnUnattached(final LabelDefinition label) {
         if (label != null) {
-            final var token = label.token();
-            addDiagnostic(Diagnostic.Severity.WARNING, label.sourceId(), "Label '" + token.name()
-                    + "' is ignored: no instruction or data declaration follows", token, token.raw().length());
+            addDiagnostic(Diagnostic.Severity.WARNING, label.sourceId(), "Label '" + label.name()
+                    + "' is ignored: no instruction or data declaration follows", label.pos());
         }
     }
 
@@ -155,26 +154,24 @@ public final class Parser {
         }
     }
 
-    private void parseDirective(final String label, final DirectiveToken dt, final List<Token> rest) {
+    private void parseDirective(final LabelDefinition label, final DirectiveToken dt, final List<Token> rest) {
         switch (dt.name()) {
             case "word", "half", "byte" -> {
                 final var values = parseIntList(rest, dt);
                 if (values != null) {
-                    this.data.add(new ParsedDataDeclaration(this.currentSourceId, dt.pos(), label, dt.name(), values));
+                    addData(label, dt, values);
                 }
             }
             case "ascii", "asciiz" -> {
                 final var str = parseSingleString(rest, dt);
                 if (str != null) {
-                    this.data.add(new ParsedDataDeclaration(this.currentSourceId, dt.pos(), label, dt.name(),
-                            List.of(str)));
+                    addData(label, dt, List.of(str));
                 }
             }
             case "space", "align" -> {
                 final var value = parseSingleInt(rest, dt);
                 if (value != null) {
-                    this.data.add(new ParsedDataDeclaration(this.currentSourceId, dt.pos(), label, dt.name(),
-                            List.of(value)));
+                    addData(label, dt, List.of(value));
                 }
             }
             // The linker has replaced all others
@@ -184,7 +181,12 @@ public final class Parser {
         }
     }
 
-    private void parseInstruction(final String label, final InstructionToken it, final List<Token> rest) {
+    private void addData(final LabelDefinition label, final DirectiveToken dt, final List<Value> values) {
+        this.data.add(new ParsedDataDeclaration(this.currentSourceId, dt.pos(), label, dt.name(),
+                values.stream().map(Value::value).toList(), values.stream().map(Value::pos).toList()));
+    }
+
+    private void parseInstruction(final LabelDefinition label, final InstructionToken it, final List<Token> rest) {
         final var op = it.name();
         final var instr = Instruction.fromMnemonic(op).orElse(null);
         if (instr == null) {
@@ -372,7 +374,7 @@ public final class Parser {
         final var token = cursor.peek();
         if (token instanceof final RegisterToken rt) {
             cursor.advance();
-            return new RegisterOperand(rt.number());
+            return new RegisterOperand(rt.span(), rt.number());
         }
         addError("Expected register, got: " + token.raw(), token, token.raw().length());
         return null;
@@ -386,11 +388,11 @@ public final class Parser {
         final var token = cursor.peek();
         if (token instanceof final IntLiteralToken il) {
             cursor.advance();
-            return new ImmediateOperand(il.value(), il.isHexadecimal());
+            return new ImmediateOperand(il.span(), il.value(), il.isHexadecimal());
         }
         if (token instanceof final LabelReferenceToken lrt) {
             cursor.advance();
-            return new LabelImmediateOperand(lrt.name());
+            return new LabelImmediateOperand(lrt.span(), lrt.name());
         }
         addError("Expected immediate value, got: " + token.raw(), token, token.raw().length());
         return null;
@@ -404,7 +406,7 @@ public final class Parser {
         final var token = cursor.peek();
         if (token instanceof final LabelReferenceToken lrt) {
             cursor.advance();
-            return new LabelOperand(lrt.name());
+            return new LabelOperand(lrt.span(), lrt.name());
         }
         addError("Expected label, got: " + token.raw(), token, token.raw().length());
         return null;
@@ -424,7 +426,7 @@ public final class Parser {
             }
             case final LabelReferenceToken lrt -> {
                 cursor.advance();
-                return parseMemoryWithBase(cursor, null, lrt.name(), ctx);
+                return parseMemoryWithBase(cursor, null, lrt, ctx);
             }
             default -> {
                 addError("Expected memory offset (integer or label), got: " + offsetToken.raw(),
@@ -437,7 +439,7 @@ public final class Parser {
     private Operand parseMemoryWithBase(
             final Cursor cursor,
             final IntLiteralToken intOffset,
-            final String labelOffset,
+            final LabelReferenceToken labelOffset,
             final Token ctx) {
 
         if (!cursor.hasNext() || !(cursor.peek() instanceof LeftParenToken)) {
@@ -461,8 +463,8 @@ public final class Parser {
         cursor.advance(); // consume ')'
 
         return labelOffset != null
-                ? new LabelMemoryOperand(labelOffset, baseReg)
-                : new MemoryOperand(intOffset.value(), intOffset.isHexadecimal(), baseReg);
+                ? new LabelMemoryOperand(labelOffset.span(), labelOffset.name(), baseReg)
+                : new MemoryOperand(intOffset.span(), intOffset.value(), intOffset.isHexadecimal(), baseReg);
     }
 
     private boolean expectComma(final Cursor cursor, final Token ctx) {
@@ -486,12 +488,12 @@ public final class Parser {
         }
     }
 
-    private List<Object> parseIntList(final List<Token> tokens, final Token ctx) {
+    private List<Value> parseIntList(final List<Token> tokens, final Token ctx) {
         if (tokens.isEmpty()) {
             addError("Expected integer value", ctx, 0);
             return null;
         }
-        final var values = new ArrayList<Object>();
+        final var values = new ArrayList<Value>();
         final var cursor = new Cursor(tokens);
 
         final var first = expectIntLiteral(cursor, ctx);
@@ -516,7 +518,7 @@ public final class Parser {
         return List.copyOf(values);
     }
 
-    private Integer parseSingleInt(final List<Token> tokens, final Token ctx) {
+    private Value parseSingleInt(final List<Token> tokens, final Token ctx) {
         if (tokens.isEmpty()) {
             addError("Expected integer value", ctx, 0);
             return null;
@@ -530,7 +532,7 @@ public final class Parser {
         return value;
     }
 
-    private String parseSingleString(final List<Token> tokens, final Token ctx) {
+    private Value parseSingleString(final List<Token> tokens, final Token ctx) {
         if (tokens.isEmpty()) {
             addError("Expected string literal", ctx, 0);
             return null;
@@ -543,10 +545,10 @@ public final class Parser {
         }
         cursor.advance();
         expectEnd(cursor);
-        return slt.value();
+        return new Value(slt.value(), slt.span());
     }
 
-    private Integer expectIntLiteral(final Cursor cursor, final Token ctx) {
+    private Value expectIntLiteral(final Cursor cursor, final Token ctx) {
         if (!cursor.hasNext()) {
             addError("Expected integer value", ctx, 0);
             return null;
@@ -554,24 +556,24 @@ public final class Parser {
         final var token = cursor.peek();
         if (token instanceof final IntLiteralToken ilt) {
             cursor.advance();
-            return Integer.valueOf(ilt.value());
+            return new Value(Integer.valueOf(ilt.value()), ilt.span());
         }
         addError("Expected integer value, got: " + token.raw(), token, token.raw().length());
         return null;
     }
 
     private void addError(final String msg, final Token token, final int len) {
-        addDiagnostic(Diagnostic.Severity.ERROR, this.currentSourceId, msg, token, len);
+        addDiagnostic(Diagnostic.Severity.ERROR, this.currentSourceId, msg,
+                new TextPosition(token.pos().line(), token.pos().column(), len));
     }
 
     private void addDiagnostic(final Diagnostic.Severity severity, final UUID sourceId, final String msg,
-            final Token token, final int len) {
-        this.diagnostics.add(new Diagnostic(Diagnostic.Stage.PARSING, severity, sourceId,
-                new TextPosition(token.pos().line(), token.pos().column(), len), msg));
+            final TextPosition pos) {
+        this.diagnostics.add(new Diagnostic(Diagnostic.Stage.PARSING, severity, sourceId, pos, msg));
     }
 
-    /// A label definition that waits for its instruction or data declaration.
-    private record Label(UUID sourceId, LabelDefinitionToken token) {
+    /// A value of a data declaration.
+    private record Value(Object value, TextPosition pos) {
     }
 
     private static final class Cursor {

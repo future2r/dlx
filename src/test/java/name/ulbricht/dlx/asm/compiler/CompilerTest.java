@@ -4,19 +4,29 @@ import static name.ulbricht.dlx.asm.TestPrograms.compile;
 import static name.ulbricht.dlx.asm.TestPrograms.compileWithErrors;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import name.ulbricht.dlx.asm.Diagnostic;
+import name.ulbricht.dlx.asm.linker.BufferProvider;
+import name.ulbricht.dlx.asm.linker.Linker;
+import name.ulbricht.dlx.asm.parser.Parser;
 import name.ulbricht.dlx.simulator.CPU;
+import name.ulbricht.dlx.util.TextPosition;
 
 @DisplayName("Compiler")
 final class CompilerTest {
@@ -385,6 +395,43 @@ final class CompilerTest {
             assertTrue(compiled.diagnostics().stream()
                     .anyMatch(d -> d.message()
                             .contains("Alignment exponent must be between 0 and 8")));
+        }
+    }
+
+    @Nested
+    @DisplayName("Positions of problems")
+    final class Positions {
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', value = {
+            ".text;j nowhere | nowhere", ".text;beqz r1, nowhere | nowhere", ".text;addi r1, r0, nowhere | nowhere",
+            ".text;lw r1, nowhere(r0) | nowhere", ".text;addi r1, r0, 70000 | 70000", ".text;sw 40000(r0), r1 | 40000",
+            ".data;.byte 1, 300, 2 | 300", ".data;.half 70000 | 70000", ".data;.space -1 | -1", ".data;.align 9 | 9",
+            ".data;x: .word 1;x: .word 2 | x:", ".data;.space 40000;x: .word 1;.text;addi r1, r0, x | x" })
+        @DisplayName("A problem is reported at the operand, value or label that causes it")
+        void positions(final String source, final String text) {
+            final var lines = source.split(";");
+            final var diagnostics = compileWithErrors(String.join("\n", lines)).diagnostics();
+
+            assertEquals(1, diagnostics.size());
+            final var pos = diagnostics.getFirst().pos();
+            assertEquals(lines.length - 1, pos.line());
+            assertEquals(text, lines[pos.line()].substring(pos.column(), pos.column() + pos.length()));
+        }
+
+        @Test
+        @DisplayName("A duplicate label is reported in its own file, even if its declaration is in another one")
+        void labelOfIncludedFile(@TempDir final Path dir) throws IOException {
+            Files.writeString(dir.resolve("part.s"), ".data\nx: .word 1\nx:\n");
+            final var masterId = UUID.randomUUID();
+            final var linked = new Linker().link(masterId, dir.resolve("main.s"), ".include \"part.s\"\n.word 2\n",
+                    BufferProvider.NONE);
+
+            final var problem = new Compiler().compile(new Parser().parse(linked)).diagnostics().getFirst();
+
+            assertEquals("Duplicate label 'x'", problem.message());
+            assertNotEquals(masterId, problem.sourceId());
+            assertEquals(new TextPosition(2, 0, 2), problem.pos());
         }
     }
 
