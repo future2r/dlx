@@ -28,6 +28,7 @@ import name.ulbricht.dlx.ui.view.problems.SourceOrigin;
 final class IncludedFileOrigin implements SourceOrigin {
 
     private final UUID id;
+    // The linker has already made the path canonical
     private final Path filePath;
     private final ReadOnlyStringWrapper name;
     private final ReadOnlyListWrapper<Diagnostic> diagnostics;

@@ -163,9 +163,7 @@ final class EditorTabs {
         final var canonical = SourceFile.canonicalPath(file);
         return this.tabPane.getTabs().stream()
                 .filter(tab -> getEditor(tab)
-                        .flatMap(view -> view.getViewModel().path())
-                        .map(SourceFile::canonicalPath)
-                        .filter(canonical::equals)
+                        .filter(view -> view.getViewModel().hasFile(canonical))
                         .isPresent())
                 .findFirst();
     }

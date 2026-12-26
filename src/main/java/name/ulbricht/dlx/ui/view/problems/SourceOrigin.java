@@ -34,4 +34,12 @@ public interface SourceOrigin {
     default Optional<Path> path() {
         return Optional.empty();
     }
+
+    /// {@return the path that is equal for all origins of the same file, if there is a file}
+    ///
+    /// Resolving a path can take longer than linking a program, so an origin does it only when
+    /// its file changes.
+    default Optional<Path> canonicalPath() {
+        return path();
+    }
 }

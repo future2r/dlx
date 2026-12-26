@@ -12,7 +12,6 @@ import javafx.beans.property.ReadOnlyIntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
 import javafx.scene.control.TreeItem;
 import javafx.util.Subscription;
-import name.ulbricht.dlx.io.SourceFile;
 
 /// View model for the problems view. Manages a tree of problem items grouped by
 /// file.
@@ -95,7 +94,7 @@ public final class ProblemsViewModel {
     }
 
     private static Object groupKey(final SourceOrigin source) {
-        return source.path().<Object>map(SourceFile::canonicalPath).orElse(source.id());
+        return source.canonicalPath().map(Object.class::cast).orElse(source.id());
     }
 
     private void rebuildGroup(final SourceGroup group) {

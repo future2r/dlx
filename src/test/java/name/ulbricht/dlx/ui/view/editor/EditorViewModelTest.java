@@ -15,6 +15,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import name.ulbricht.dlx.io.FolderLinks;
+
 @DisplayName("Editor view model: files changed by other programs")
 final class EditorViewModelTest {
 
@@ -154,6 +156,24 @@ final class EditorViewModelTest {
 
         assertState(LOADED, true, false);
     }
+
+    @Test
+    @DisplayName("the resolved path is kept while the folder of the file is out of reach")
+    void folderOutOfReach() throws Exception {
+        final var folder = Files.createDirectory(this.dir.resolve("folder"));
+        final var link = FolderLinks.create(this.dir.resolve("link"), folder);
+        final var linked = Files.writeString(link.resolve("part.s"), LOADED);
+        this.editor.loadFile(linked);
+        final var canonical = this.editor.canonicalPath();
+        assertEquals(folder.toRealPath().resolve("part.s"), canonical.orElseThrow());
+
+        final var away = Files.move(folder, this.dir.resolve("away"));
+        this.editor.checkFile();
+        Files.move(away, folder);
+
+        assertEquals(canonical, this.editor.canonicalPath());
+    }
+
 
     @Test
     @DisplayName("edits stay modified when a missing file exists again")

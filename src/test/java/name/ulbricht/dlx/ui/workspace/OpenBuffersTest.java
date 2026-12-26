@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import name.ulbricht.dlx.io.FolderLinks;
 import name.ulbricht.dlx.ui.view.editor.EditorViewModel;
 
 @DisplayName("Open buffers")
@@ -83,6 +84,19 @@ final class OpenBuffersTest {
     }
 
     @Test
+    @DisplayName("an included file is found under any spelling of its path")
+    void includedFileOtherSpelling() throws IOException {
+        this.buffers.remove(this.part);
+        Files.createDirectory(this.dir.resolve("sub"));
+        final var other = editor("sub/../part.s", ".text\n");
+
+        other.sourceProperty().set(".text\ntrap 1\ntrap 2\n");
+
+        assertEquals(3, this.main.getParsedProgram().code().size());
+        assertEquals(this.part.canonicalPath(), other.canonicalPath());
+    }
+
+    @Test
     @DisplayName("an included file that was deleted is used as long as it is open")
     void includedFileDeleted() throws IOException {
         Files.delete(this.part.getFile());
@@ -94,6 +108,22 @@ final class OpenBuffersTest {
         this.buffers.remove(this.part);
         assertEquals(1, this.main.getDiagnostics().size());
         assertFalse(this.main.compile());
+    }
+
+    @Test
+    @DisplayName("an included file is used while its linked folder is out of reach")
+    void includedFolderOutOfReach() throws Exception {
+        final var folder = Files.createDirectory(this.dir.resolve("folder"));
+        FolderLinks.create(this.dir.resolve("link"), folder);
+        final var linkedPart = editor("link/part.s", ".text\ntrap 1\n");
+        final var linkedMain = editor("link/main.s", ".include \"part.s\"\n.text\ntrap 0\n");
+
+        Files.move(folder, this.dir.resolve("away"));
+        linkedPart.checkFile();
+
+        assertTrue(linkedMain.compile());
+        linkedPart.sourceProperty().set(".text\ntrap 1\ntrap 2\n");
+        assertEquals(3, linkedMain.getParsedProgram().code().size());
     }
 
     @Test

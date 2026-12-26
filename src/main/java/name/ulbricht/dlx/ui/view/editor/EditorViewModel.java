@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -70,6 +71,8 @@ public final class EditorViewModel implements SourceOrigin {
     private String knownContent;
     // The bytes of a file that cannot be read as text, if the user kept the source nevertheless
     private byte[] keptBytes;
+    // The canonical path of the file, or `null` without a file
+    private Path canonicalFile;
     // Whether the file was deleted, so that its source exists only in this editor
     private boolean missing;
 
@@ -120,6 +123,20 @@ public final class EditorViewModel implements SourceOrigin {
     @Override
     public Optional<Path> path() {
         return Optional.ofNullable(getFile());
+    }
+
+    @Override
+    public Optional<Path> canonicalPath() {
+        return Optional.ofNullable(this.canonicalFile);
+    }
+
+    /// {@return whether this editor has the given file open}
+    ///
+    /// @param canonical the canonical path of the file. While the folder of the file is out of
+    ///                  reach, that is its absolute path, which can differ from [#canonicalPath].
+    public boolean hasFile(final Path canonical) {
+        return getFile() != null && (canonical.equals(this.canonicalFile)
+                || canonical.equals(getFile().toAbsolutePath().normalize()));
     }
 
     /// {@return a read-only property representing the currently loaded file, or
@@ -222,18 +239,18 @@ public final class EditorViewModel implements SourceOrigin {
         relink();
     }
 
-    /// {@return whether this editor's program depends on the given file: it includes
+    /// {@return whether this editor's program depends on a certain file: it includes
     /// the file, directly or through another included file, or it has an include that
     /// could not be resolved and may be this file}
     ///
-    /// @param includedFile the file to look for, may be `null`
-    public boolean dependsOn(final Path includedFile) {
+    /// @param isFile tells whether a canonical path belongs to the file to look for
+    public boolean dependsOn(final Predicate<Path> isFile) {
         if (this.modifiableDiagnostics.stream().anyMatch(d -> d.stage() == Diagnostic.Stage.LINKING)) {
             return true;
         }
-        return includedFile != null && this.modifiableIncludedOrigins.stream()
-                .flatMap(origin -> origin.path().stream())
-                .anyMatch(SourceFile.canonicalPath(includedFile)::equals);
+        return this.modifiableIncludedOrigins.stream()
+                .flatMap(origin -> origin.canonicalPath().stream())
+                .anyMatch(isFile);
     }
 
     private void relink() {
@@ -278,6 +295,7 @@ public final class EditorViewModel implements SourceOrigin {
 
         this.setSource(example);
         this.dirty.set(false);
+        this.canonicalFile = null;
         this.file.set(null);
         this.knownContent = example;
     }
@@ -292,6 +310,7 @@ public final class EditorViewModel implements SourceOrigin {
         this.setSource(content);
         this.missing = false;
         this.dirty.set(false);
+        this.canonicalFile = SourceFile.canonicalPath(fileToLoad);
         this.file.set(fileToLoad);
         this.knownContent = content;
         this.changedOnDisk.set(false);
@@ -317,6 +336,10 @@ public final class EditorViewModel implements SourceOrigin {
         final var current = getFile();
         if (current == null) {
             return;
+        }
+        // Without its folder, such as on a disconnected drive, the path cannot be resolved
+        if (Files.exists(current.toAbsolutePath().getParent())) {
+            this.canonicalFile = SourceFile.canonicalPath(current);
         }
         if (Files.notExists(current)) {
             this.changedOnDisk.set(false);
@@ -423,6 +446,7 @@ public final class EditorViewModel implements SourceOrigin {
         SourceFile.write(fileToSave, content);
         this.missing = false;
         this.dirty.set(false);
+        this.canonicalFile = SourceFile.canonicalPath(fileToSave);
         this.file.set(fileToSave);
         this.knownContent = content;
         this.changedOnDisk.set(false);

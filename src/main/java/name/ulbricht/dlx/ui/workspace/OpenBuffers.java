@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import javafx.util.Subscription;
 import name.ulbricht.dlx.asm.linker.BufferProvider;
@@ -40,11 +41,11 @@ public final class OpenBuffers implements BufferProvider {
         }
         // Runnable subscribe form fires only on invalidation, not initially —
         // adding an editor must not synchronously trigger refresh on the rest.
-        final var sourceSubscription = editor.sourceProperty().subscribe(() -> broadcast(editor, editor.getFile()));
+        final var sourceSubscription = editor.sourceProperty().subscribe(() -> broadcast(editor, editor::hasFile));
         // Saved under another name: the buffer now belongs to the new file, no longer to the old one
-        final var fileSubscription = editor.fileProperty().subscribe((oldFile, newFile) -> {
-            broadcast(editor, oldFile);
-            broadcast(editor, newFile);
+        final var fileSubscription = editor.fileProperty().subscribe((oldFile, _) -> {
+            broadcast(editor, oldFile == null ? _ -> false : SourceFile.canonicalPath(oldFile)::equals);
+            broadcast(editor, editor::hasFile);
         });
         this.editors.put(editor, sourceSubscription.and(fileSubscription));
     }
@@ -62,18 +63,14 @@ public final class OpenBuffers implements BufferProvider {
             return;
         }
         sub.unsubscribe();
-        broadcast(editor, editor.getFile());
+        broadcast(editor, editor::hasFile);
     }
 
     @Override
     public Optional<String> sourceFor(final Path canonical) {
         requireNonNull(canonical, "canonical must not be null");
         for (final var editor : this.editors.keySet()) {
-            final var file = editor.getFile();
-            if (file == null) {
-                continue;
-            }
-            if (SourceFile.canonicalPath(file).equals(canonical)) {
+            if (editor.hasFile(canonical)) {
                 return Optional.ofNullable(editor.getSource());
             }
         }
@@ -83,9 +80,9 @@ public final class OpenBuffers implements BufferProvider {
     /// Re-links every other editor that depends on a file of the originator. The
     /// remaining ones keep their state, such as the problems of the last
     /// compilation.
-    private void broadcast(final EditorViewModel originator, final Path file) {
+    private void broadcast(final EditorViewModel originator, final Predicate<Path> isFile) {
         for (final var editor : this.editors.keySet()) {
-            if (editor != originator && editor.dependsOn(file)) {
+            if (editor != originator && editor.dependsOn(isFile)) {
                 editor.refresh();
             }
         }
