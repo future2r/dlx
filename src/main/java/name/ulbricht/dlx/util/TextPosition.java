@@ -1,5 +1,8 @@
 package name.ulbricht.dlx.util;
 
+import java.util.Optional;
+import java.util.regex.Pattern;
+
 /// A position in the source text.
 ///
 /// Both `line` and `col` are *0-based*: `line` is a direct index into a
@@ -13,6 +16,22 @@ package name.ulbricht.dlx.util;
 /// @param column 0-based character offset within the line
 /// @param length length of the text span (0 = point position)
 public record TextPosition(int line, int column, int length) {
+
+    private static final Pattern DISPLAYED = Pattern.compile("([1-9]\\d{0,8})(?:\\s*[:,]\\s*([1-9]\\d{0,8}))?");
+
+    /// Reads a position the way it is shown to the user: a 1-based line, optionally followed by a
+    /// colon or comma and a 1-based column.
+    ///
+    /// @param text the text the user entered
+    /// @return the position, or empty if the text is not valid
+    public static Optional<TextPosition> parse(final String text) {
+        final var matcher = DISPLAYED.matcher(text.strip());
+        if (!matcher.matches()) {
+            return Optional.empty();
+        }
+        final var column = matcher.group(2) == null ? 1 : Integer.parseInt(matcher.group(2));
+        return Optional.of(new TextPosition(Integer.parseInt(matcher.group(1)) - 1, column - 1));
+    }
 
     /// Creates a point position, which has the length `0`.
     ///

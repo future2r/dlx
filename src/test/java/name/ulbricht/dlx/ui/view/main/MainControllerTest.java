@@ -20,8 +20,10 @@ import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.ListView;
@@ -32,6 +34,7 @@ import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -176,6 +179,58 @@ final class MainControllerTest {
         window.fire(SAVE);
         assertEquals(formatted + "        nop\n", Files.readString(file));
         assertFalse(window.isEnabled(SAVE));
+    }
+
+    @Test
+    @DisplayName("the keys for lines change the source only in the editor")
+    void lineKeys() throws Exception {
+        final var window = open("main.s", ".text\ntrap 0\n");
+        // Without a keyboard, the test platform cannot find the key of a character
+        FxToolkit.run(() -> window.menuItem("main.menu.edit.toggleComment.text")
+                .setAccelerator(new KeyCodeCombination(KeyCode.F12)));
+        window.fire("main.menu.edit.find.text");
+        FxToolkit.run(() -> {
+            final var area = (CodeArea) editor(window).getRoot().getChildrenUnmodifiable().getFirst();
+            press(editor(window).getRoot().lookup("#queryField"), KeyCode.D, true, false);
+            assertEquals(".text\ntrap 0\n", area.getText());
+
+            press(area, KeyCode.D, true, false);
+            assertEquals(".text\n.text\ntrap 0\n", area.getText());
+            press(area, KeyCode.DOWN, false, true);
+            assertEquals(".text\ntrap 0\n.text\n", area.getText());
+            press(area, KeyCode.UP, false, true);
+            press(area, KeyCode.UP, false, true);
+            assertEquals(".text\n.text\ntrap 0\n", area.getText());
+        });
+        window.fire("main.menu.edit.deleteLines.text");
+        window.fire("main.menu.edit.toggleComment.text");
+        assertEquals("; .text\ntrap 0\n", FxToolkit.call(() -> editor(window).getViewModel().getSource()));
+    }
+
+    private static void press(final Node target, final KeyCode code, final boolean control, final boolean alt) {
+        Event.fireEvent(target, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, control, alt, false));
+    }
+
+    @Test
+    @DisplayName("go to line shows the entered position")
+    void goToLine() throws Exception {
+        final var window = open("main.s", ".text\ntrap 0\n");
+        final var seen = new ArrayList<Object>();
+        FxToolkit.run(() -> {
+            Platform.runLater(() -> {
+                final var dialog = (DialogPane) Window.getWindows().getLast().getScene().getRoot();
+                final var field = (TextField) dialog.lookup(".text-field");
+                final var button = (Button) dialog.lookupButton(ButtonType.OK);
+                seen.add(field.getText());
+                field.setText("x");
+                seen.add(Boolean.valueOf(button.isDisabled()));
+                field.setText("2:4");
+                button.fire();
+            });
+            window.menuItem("main.menu.edit.goToLine.text").fire();
+            assertEquals(new TextPosition(1, 3), editor(window).getEditPosition());
+        });
+        assertEquals(List.of("1", Boolean.TRUE), seen);
     }
 
     @ParameterizedTest

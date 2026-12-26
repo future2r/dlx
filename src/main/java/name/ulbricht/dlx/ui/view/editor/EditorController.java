@@ -3,6 +3,7 @@ package name.ulbricht.dlx.ui.view.editor;
 import static java.util.Objects.requireNonNull;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.stream.IntStream;
 
 import javafx.application.Platform;
@@ -20,6 +21,7 @@ import jfx.incubator.scene.control.richtext.LineEnding;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
+import name.ulbricht.dlx.asm.format.LineEdit;
 import name.ulbricht.dlx.asm.format.SourceFormatter;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
@@ -27,6 +29,18 @@ import name.ulbricht.dlx.util.TextPosition;
 
 /// Controller for the editor view.
 public final class EditorController {
+
+    /// Creates a change of the selected lines.
+    @FunctionalInterface
+    interface LineCommand {
+
+        /// {@return the change}
+        ///
+        /// @param source the lines of the source
+        /// @param first  the index of the first selected line
+        /// @param last   the index of the last selected line
+        LineEdit apply(List<String> source, int first, int last);
+    }
 
     @FXML
     private Parent editorRoot;
@@ -181,8 +195,7 @@ public final class EditorController {
     /// Formats the source. This is a single change, so that a single undo takes it back, and the
     /// caret stays at its character.
     void format() {
-        final var lines = IntStream.range(0, this.sourceCodeArea.getParagraphCount())
-                .mapToObj(this.sourceCodeArea::getPlainText).toList();
+        final var lines = getLines();
         final var formatted = new SourceFormatter().format(lines);
         final var changed = IntStream.range(0, lines.size())
                 .filter(i -> !lines.get(i).equals(formatted.get(i))).summaryStatistics();
@@ -220,6 +233,59 @@ public final class EditorController {
             result++;
         }
         return result;
+    }
+
+    private List<String> getLines() {
+        return IntStream.range(0, this.sourceCodeArea.getParagraphCount())
+                .mapToObj(this.sourceCodeArea::getPlainText).toList();
+    }
+
+    /// Changes the lines of the selection as a single change. The selection stays at its text.
+    ///
+    /// @param command creates the change
+    void editLines(final LineCommand command) {
+        final var selection = this.sourceCodeArea.getSelection();
+        if (selection == null) {
+            return;
+        }
+        final var first = selection.getMin().index();
+        final var end = selection.getMax();
+        // A line without selected characters does not belong to the selection
+        final var last = end.index() > first && end.offset() == 0 ? end.index() - 1 : end.index();
+        final var lines = getLines();
+        final var edit = command.apply(lines, first, last);
+        final var replaced = lines.subList(edit.first(), edit.last() + 1);
+        if (!replaced.equals(edit.lines())) {
+            this.sourceCodeArea.replaceText(TextPos.ofLeading(edit.first(), 0),
+                    this.codeModel.getEndOfParagraphTextPos(edit.last()), String.join("\n", edit.lines()));
+        }
+        if (edit.lines().size() < replaced.size()) {
+            moveCaret(new TextPosition(first, selection.getCaret().offset()));
+        } else {
+            this.sourceCodeArea.select(shift(selection.getAnchor(), lines, edit),
+                    shift(selection.getCaret(), lines, edit));
+        }
+    }
+
+    /// {@return the position of the same character after a change of its line}
+    private TextPos shift(final TextPos position, final List<String> lines, final LineEdit edit) {
+        final var line = position.index() + edit.shift();
+        if (line >= this.sourceCodeArea.getParagraphCount()) {
+            // The selection ended at the start of the line that is above the moved ones now
+            return this.sourceCodeArea.getDocumentEnd();
+        }
+        final var changed = edit.shift() == 0 && line <= edit.last();
+        return limit(line, changed ? shiftColumn(lines.get(line), position.offset(),
+                edit.lines().get(line - edit.first())) : position.offset());
+    }
+
+    /// {@return the column after a text was inserted into the line or removed from it}
+    private static int shiftColumn(final String line, final int column, final String changed) {
+        var start = 0;
+        while (start < Math.min(line.length(), changed.length()) && line.charAt(start) == changed.charAt(start)) {
+            start++;
+        }
+        return column <= start ? column : Math.max(start, column + changed.length() - line.length());
     }
 
     FindView getFindView() {

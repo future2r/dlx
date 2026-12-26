@@ -11,6 +11,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.Parent;
+import name.ulbricht.dlx.asm.format.LineEdit;
 import name.ulbricht.dlx.asm.linker.BufferProvider;
 import name.ulbricht.dlx.ui.view.View;
 import name.ulbricht.dlx.ui.view.Views;
@@ -165,6 +166,31 @@ public final class EditorView implements View<Parent, EditorViewModel> {
     /// Arranges the source in columns. A single undo takes this back.
     public void format() {
         this.controller.format();
+    }
+
+    /// Turns the selected lines into comments, or back if all of them are comments.
+    public void toggleComment() {
+        this.controller.editLines(LineEdit::toggleComment);
+    }
+
+    /// Duplicates the selected lines and selects the copy.
+    public void duplicateLines() {
+        this.controller.editLines(LineEdit::duplicate);
+    }
+
+    /// Moves the selected lines up by one line.
+    public void moveLinesUp() {
+        this.controller.editLines(LineEdit::moveUp);
+    }
+
+    /// Moves the selected lines down by one line.
+    public void moveLinesDown() {
+        this.controller.editLines(LineEdit::moveDown);
+    }
+
+    /// Deletes the selected lines.
+    public void deleteLines() {
+        this.controller.editLines(LineEdit::delete);
     }
 
     /// Shows the bar that finds text. Text selected in a single line becomes the text to find.

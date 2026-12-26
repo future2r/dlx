@@ -16,9 +16,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
 import javafx.scene.control.ButtonBar.ButtonData;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TreeCell;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
@@ -30,7 +28,7 @@ import name.ulbricht.dlx.io.SourceFile;
 import name.ulbricht.dlx.io.SourceFolder;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
-import name.ulbricht.dlx.ui.stage.AppIcons;
+import name.ulbricht.dlx.ui.scene.control.InputDialogs;
 
 /// Controller for the folder view.
 public final class FolderController {
@@ -223,16 +221,8 @@ public final class FolderController {
 
     private Optional<String> askForName(final String titleKey, final String name,
             final Function<String, Optional<String>> toName) {
-        final var dialog = new TextInputDialog(name);
-        dialog.initOwner(getWindow());
-        dialog.setTitle(Messages.getString(titleKey));
-        dialog.setHeaderText(null);
-        dialog.setGraphic(null);
-        dialog.setContentText(Messages.getString("folder.name.text"));
-        AppIcons.apply(dialog);
-        dialog.getDialogPane().lookupButton(ButtonType.OK).disableProperty()
-                .bind(dialog.getEditor().textProperty().map(text -> Boolean.valueOf(toName.apply(text).isEmpty())));
-        return dialog.showAndWait().flatMap(toName);
+        return InputDialogs.ask(getWindow(), Messages.getString(titleKey), Messages.getString("folder.name.text"),
+                name, toName);
     }
 
     /// Changes something on the disk and shows the result.

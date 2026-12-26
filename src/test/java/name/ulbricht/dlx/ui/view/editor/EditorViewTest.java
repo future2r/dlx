@@ -210,6 +210,90 @@ final class EditorViewTest {
         });
     }
 
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            1, 1, 1, 1, a.bb.bb.cc., 2, 1, 2, 1
+            0, 1, 1, 1, a.bb.a.bb.cc., 2, 1, 3, 1
+            1, 1, 0, 1, a.bb.a.bb.cc., 3, 1, 2, 1
+            0, 0, 1, 0, a.a.bb.cc., 1, 0, 2, 0
+            """)
+    @DisplayName("duplicating selects the copy of the lines with selected characters")
+    void duplicateLines(final int anchorLine, final int anchorColumn, final int caretLine, final int caretColumn,
+            final String expected, final int newAnchorLine, final int newAnchorColumn, final int newCaretLine,
+            final int newCaretColumn, @TempDir final Path dir) throws Exception {
+        final var view = load(dir, "a\r\nbb\r\ncc\r\n");
+        FxToolkit.run(() -> {
+            new Scene(view.getRoot()).getRoot().applyCss();
+            final var area = codeArea(view);
+            area.select(TextPos.ofLeading(anchorLine, anchorColumn), TextPos.ofLeading(caretLine, caretColumn));
+
+            view.duplicateLines();
+
+            assertEquals(expected.replace(".", "\r\n"), view.getViewModel().getSource());
+            assertEquals(TextPos.ofLeading(newAnchorLine, newAnchorColumn), area.getAnchorPosition());
+            assertEquals(TextPos.ofLeading(newCaretLine, newCaretColumn), area.getCaretPosition());
+
+            view.undo();
+            assertEquals("a\r\nbb\r\ncc\r\n", view.getViewModel().getSource());
+            assertFalse(view.undoableProperty().get());
+        });
+    }
+
+    @Test
+    @DisplayName("moving and deleting lines keeps the caret at the text")
+    void moveAndDeleteLines(@TempDir final Path dir) throws Exception {
+        final var view = load(dir, "a\nbbb\ncc");
+        FxToolkit.run(() -> {
+            view.showEditPosition(new TextPosition(1, 2));
+            view.moveLinesUp();
+            assertState("bbb\na\ncc", 0, 2, view);
+            view.moveLinesUp();
+            assertState("bbb\na\ncc", 0, 2, view);
+            view.moveLinesDown();
+            view.moveLinesDown();
+            assertState("a\ncc\nbbb", 2, 2, view);
+            view.deleteLines();
+            assertState("a\ncc", 1, 2, view);
+            view.deleteLines();
+            assertState("a", 0, 1, view);
+            view.deleteLines();
+            assertState("", 0, 0, view);
+        });
+    }
+
+    @Test
+    @DisplayName("lines moved to the end of the source stay selected")
+    void moveLinesToEnd(@TempDir final Path dir) throws Exception {
+        final var view = load(dir, "a\nb\nc");
+        FxToolkit.run(() -> {
+            codeArea(view).select(TextPos.ZERO, TextPos.ofLeading(2, 0));
+            view.moveLinesDown();
+            assertState("c\na\nb", 2, 1, view);
+            assertEquals(TextPos.ofLeading(1, 0), codeArea(view).getAnchorPosition());
+            view.moveLinesUp();
+            assertEquals("a\nb\nc", view.getViewModel().getSource());
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "0, 0", "4, 4", "5, 7", "8, 10" })
+    @DisplayName("toggling a comment keeps the caret at its character")
+    void toggleComment(final int column, final int commentedColumn, @TempDir final Path dir) throws Exception {
+        final var view = load(dir, "    trap 0");
+        FxToolkit.run(() -> {
+            view.showEditPosition(new TextPosition(0, column));
+            view.toggleComment();
+            assertState("    ; trap 0", 0, commentedColumn, view);
+            view.toggleComment();
+            assertState("    trap 0", 0, column, view);
+        });
+    }
+
+    private static void assertState(final String source, final int line, final int column, final EditorView view) {
+        assertEquals(source, view.getViewModel().getSource());
+        assertEquals(new TextPosition(line, column), view.getEditPosition());
+    }
+
     private static EditorView load(final Path dir, final String source) throws Exception {
         final var file = Files.writeString(dir.resolve("program.s"), source);
         return FxToolkit.call(() -> EditorView.load(file, BufferProvider.NONE));

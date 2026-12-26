@@ -25,12 +25,14 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 import javafx.util.Subscription;
+import jfx.incubator.scene.control.richtext.CodeArea;
 import name.ulbricht.dlx.asm.compiler.CompiledProgram;
 import name.ulbricht.dlx.config.UserPreferences;
 import name.ulbricht.dlx.ui.DlxApp;
@@ -38,6 +40,7 @@ import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.Theme;
 import name.ulbricht.dlx.ui.scene.ThemeManager;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
+import name.ulbricht.dlx.ui.scene.control.InputDialogs;
 import name.ulbricht.dlx.ui.stage.Stages;
 import name.ulbricht.dlx.ui.util.FormatUtil;
 import name.ulbricht.dlx.ui.view.View;
@@ -55,6 +58,7 @@ import name.ulbricht.dlx.ui.view.quickopen.QuickOpenView;
 import name.ulbricht.dlx.ui.view.reference.ReferenceView;
 import name.ulbricht.dlx.ui.view.registers.RegistersView;
 import name.ulbricht.dlx.ui.view.search.SearchView;
+import name.ulbricht.dlx.util.TextPosition;
 
 /// Controller for the main application view.
 public final class MainController {
@@ -100,6 +104,8 @@ public final class MainController {
 
     @FXML
     private CheckMenuItem mainProgramMenuItem;
+    @FXML
+    private Menu linesMenu;
 
     private Window window;
     private Subscription colorSchemeSubscription = Subscription.EMPTY;
@@ -169,6 +175,14 @@ public final class MainController {
                 .formatted(this.runService.getException().getMessage())).showAndWait());
 
         openDefaultViews();
+
+        // Elsewhere, such as in the find bar, these keys must not change the source
+        this.mainRoot.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (!(event.getTarget() instanceof CodeArea) && this.linesMenu.getItems().stream()
+                    .anyMatch(item -> item.getAccelerator().match(event))) {
+                event.consume();
+            }
+        });
     }
 
     private static void toggleTabClosingPolicy(final TabPane tabPane) {
@@ -588,6 +602,39 @@ public final class MainController {
     @FXML
     private void handleFormat() {
         this.editorTabs.getActiveEditor().ifPresent(EditorView::format);
+    }
+
+    @FXML
+    private void handleGoToLine() {
+        this.editorTabs.getActiveEditor().ifPresent(editor -> InputDialogs.ask(this.window,
+                Messages.getString("main.goToLine.title"), Messages.getString("main.goToLine.text"),
+                Integer.toString(editor.getEditPosition().displayLine()), TextPosition::parse)
+                .ifPresent(editor::showEditPosition));
+    }
+
+    @FXML
+    private void handleToggleComment() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::toggleComment);
+    }
+
+    @FXML
+    private void handleDuplicateLines() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::duplicateLines);
+    }
+
+    @FXML
+    private void handleMoveLinesUp() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::moveLinesUp);
+    }
+
+    @FXML
+    private void handleMoveLinesDown() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::moveLinesDown);
+    }
+
+    @FXML
+    private void handleDeleteLines() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::deleteLines);
     }
 
     @FXML

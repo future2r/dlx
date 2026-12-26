@@ -9,6 +9,10 @@
     -dlx-red-background: derive(-dlx-red, 100%);
     -dlx-green-background: derive(-dlx-green, 100%);
 
+    /* editor colors */
+    -dlx-current-line: #EEF3FA;
+    -dlx-caret: #000000;
+
     /* syntax highlighting colors */
     -dlx-code-default: #000000;
     -dlx-code-instruction: #0000FF;

@@ -4,6 +4,14 @@
     -fx-highlight-current-paragraph: true;
 }
 
+#sourceCodeArea .caret-line {
+    -fx-fill: -dlx-current-line;
+}
+
+#sourceCodeArea .caret {
+    -fx-stroke: -dlx-caret;
+}
+
 #changedBar {
     -fx-alignment: center-left;
     -fx-border-color: transparent transparent -dlx-orange transparent;
