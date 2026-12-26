@@ -388,7 +388,18 @@
         <Label fx:id="programCounterLabel" minWidth="-Infinity"/>
 
         <Separator orientation="VERTICAL"/>
-        <Label fx:id="editPositionLabel" minWidth="-Infinity"/>
+        <Button fx:id="problemsButton" minWidth="-Infinity" onAction="#handleShowProblems">
+            <tooltip>
+                <Tooltip text="%main.problems.tooltip"/>
+            </tooltip>
+        </Button>
+
+        <Separator orientation="VERTICAL"/>
+        <Button fx:id="editPositionButton" minWidth="-Infinity" onAction="#handleGoToLine" visible="${controller.canFind}">
+            <tooltip>
+                <Tooltip text="%main.goToLine.title"/>
+            </tooltip>
+        </Button>
         <Label fx:id="problemLabel"/>
     </HBox>
 

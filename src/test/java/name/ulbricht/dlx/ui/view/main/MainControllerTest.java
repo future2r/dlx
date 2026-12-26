@@ -27,6 +27,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
@@ -177,6 +178,33 @@ final class MainControllerTest {
     }
 
     @Test
+    @DisplayName("the status bar counts the problems of all editors and shows them")
+    void problemsButton() throws Exception {
+        final var window = open("main.s", ".text\nadd oops\n");
+        window.fire("main.menu.file.new.text");
+        FxToolkit.run(() -> {
+            final var root = window.scene().getRoot();
+            final var problems = (Button) root.lookup("#problemsButton");
+            final var count = window.controller().getEditorTabs().getEditors().getFirst().getViewModel()
+                    .getDiagnostics().size();
+            assertTrue(count > 0);
+            assertEquals(Messages.getString("main.problems.pattern").formatted(count), problems.getText());
+
+            window.menuItem("main.menu.view.console.text").fire();
+            problems.fire();
+            assertTrue(window.tabs().filter(tab -> tab.getUserData() instanceof ProblemsView)
+                    .allMatch(Tab::isSelected));
+
+            final var position = (Button) root.lookup("#editPositionButton");
+            assertTrue(position.isVisible());
+            window.menuItem("main.menu.file.close.text").fire();
+            window.menuItem("main.menu.file.close.text").fire();
+            assertFalse(position.isVisible());
+            assertEquals(Messages.getString("main.problems.pattern").formatted(0), problems.getText());
+        });
+    }
+
+    @Test
     @DisplayName("only the message of a problem is shortened in a narrow status bar")
     void statusBar() throws Exception {
         final var window = open("main.s", ".text\nadd oops\n");
@@ -185,11 +213,12 @@ final class MainControllerTest {
             window.menuItem("main.menu.edit.nextProblem.text").fire();
             final var root = window.scene().getRoot();
             root.applyCss();
-            root.resize(450, 600);
+            root.resize(550, 600);
             root.layout();
 
-            for (final var id : List.of("#statusLabel", "#cyclesLabel", "#programCounterLabel", "#editPositionLabel")) {
-                final var label = (Label) root.lookup(id);
+            for (final var id : List.of("#statusLabel", "#cyclesLabel", "#programCounterLabel", "#problemsButton",
+                    "#editPositionButton")) {
+                final var label = (Labeled) root.lookup(id);
                 assertTrue(label.getWidth() >= label.prefWidth(-1), id);
             }
             final var problem = (Label) root.lookup("#problemLabel");

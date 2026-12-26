@@ -10,6 +10,9 @@ import java.util.Optional;
 
 import javafx.beans.property.ReadOnlyIntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
 import javafx.scene.control.TreeItem;
 import javafx.util.Subscription;
 
@@ -24,6 +27,8 @@ public final class ProblemsViewModel {
     private final TreeItem<ProblemItem> root = new TreeItem<>();
     private final ReadOnlyIntegerWrapper totalProblemsCount = new ReadOnlyIntegerWrapper();
     private final List<SourceGroup> groups = new ArrayList<>();
+    private final ListChangeListener<SourceOrigin> sourcesListener = this::sourcesChanged;
+    private ObservableList<SourceOrigin> sources = FXCollections.emptyObservableList();
 
     /// Creates a new problems view model instance.
     public ProblemsViewModel() {
@@ -42,6 +47,24 @@ public final class ProblemsViewModel {
     /// {@return the total number of problems shown}
     public int getTotalProblemsCount() {
         return totalProblemsCountProperty().get();
+    }
+
+    /// Shows the problems of all source origins of a list, and follows its changes.
+    ///
+    /// @param newSources the observable list of source origins to track
+    public void track(final ObservableList<SourceOrigin> newSources) {
+        requireNonNull(newSources);
+        dispose();
+        this.sources = newSources;
+        this.sources.forEach(this::addSource);
+        this.sources.addListener(this.sourcesListener);
+    }
+
+    private void sourcesChanged(final ListChangeListener.Change<? extends SourceOrigin> change) {
+        while (change.next()) {
+            change.getRemoved().forEach(this::removeSource);
+            change.getAddedSubList().forEach(this::addSource);
+        }
     }
 
     /// Adds a source origin to be tracked. Adds it to the group of its file, shows
@@ -83,6 +106,7 @@ public final class ProblemsViewModel {
 
     /// Disposes of the view model and releases all resources.
     void dispose() {
+        this.sources.removeListener(this.sourcesListener);
         this.groups.forEach(group -> group.sources.values().forEach(Subscription::unsubscribe));
         this.groups.clear();
         this.root.getChildren().clear();

@@ -8,7 +8,6 @@ import java.util.function.Consumer;
 
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
-import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
@@ -24,7 +23,6 @@ import name.ulbricht.dlx.ui.event.TextPositionEvent;
 public final class ProblemsController {
 
     private final ObservableList<SourceOrigin> sourceOrigins;
-    private final ListChangeListener<SourceOrigin> sourceOriginsListener;
 
     @FXML
     private Parent problemsRoot;
@@ -47,7 +45,6 @@ public final class ProblemsController {
     /// @param sourceOrigins the observable list of source origins to track
     ProblemsController(final ObservableList<SourceOrigin> sourceOrigins) {
         this.sourceOrigins = requireNonNull(sourceOrigins);
-        this.sourceOriginsListener = this::sourceOriginsChanged;
     }
 
     @FXML
@@ -56,12 +53,7 @@ public final class ProblemsController {
         this.problemsTreeView.contextMenuProperty().bind(this.problemsTreeView.getSelectionModel()
                 .selectedItemProperty().map(item -> missingSourceFile(item).isPresent() ? this.missingFileMenu : null));
 
-        // Add all existing source origins and listen for future changes
-        for (final var source : this.sourceOrigins) {
-            this.viewModel.addSource(source);
-        }
-
-        this.sourceOrigins.addListener(this.sourceOriginsListener);
+        this.viewModel.track(this.sourceOrigins);
     }
 
     /// {@return the root node of the problems view}
@@ -75,23 +67,7 @@ public final class ProblemsController {
     }
 
     void dispose() {
-        this.sourceOrigins.removeListener(this.sourceOriginsListener);
         this.viewModel.dispose();
-    }
-
-    private void sourceOriginsChanged(final ListChangeListener.Change<? extends SourceOrigin> change) {
-        while (change.next()) {
-            if (change.wasRemoved()) {
-                for (final var source : change.getRemoved()) {
-                    this.viewModel.removeSource(source);
-                }
-            }
-            if (change.wasAdded()) {
-                for (final var source : change.getAddedSubList()) {
-                    this.viewModel.addSource(source);
-                }
-            }
-        }
     }
 
     ObjectProperty<EventHandler<TextPositionEvent>> onTextPositionProperty() {

@@ -20,7 +20,24 @@
 }
 
 .status-bar {
+    -fx-alignment: center-left;
     -fx-spacing: 0.5em;
+}
+
+/* fields of the status bar that can be clicked look like the others until the mouse is over them */
+.status-bar .button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0.3em;
+    -fx-focus-traversable: false;
+    -fx-padding: 0 0.3em;
+}
+
+.status-bar .button:hover {
+    -fx-background-color: -fx-hover-base;
+}
+
+.status-bar .button:armed {
+    -fx-background-color: -fx-pressed-base;
 }
 
 #problemLabel {

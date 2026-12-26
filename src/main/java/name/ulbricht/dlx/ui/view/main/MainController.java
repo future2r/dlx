@@ -19,6 +19,7 @@ import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
@@ -56,6 +57,7 @@ import name.ulbricht.dlx.ui.view.outline.OutlineView;
 import name.ulbricht.dlx.ui.view.pipeline.PipelineView;
 import name.ulbricht.dlx.ui.view.preferences.PreferencesView;
 import name.ulbricht.dlx.ui.view.problems.ProblemsView;
+import name.ulbricht.dlx.ui.view.problems.ProblemsViewModel;
 import name.ulbricht.dlx.ui.view.quickopen.QuickOpenView;
 import name.ulbricht.dlx.ui.view.reference.ReferenceView;
 import name.ulbricht.dlx.ui.view.registers.RegistersView;
@@ -105,7 +107,9 @@ public final class MainController {
     @FXML
     private Label programCounterLabel;
     @FXML
-    private Label editPositionLabel;
+    private Button problemsButton;
+    @FXML
+    private Button editPositionButton;
     @FXML
     private Label problemLabel;
 
@@ -138,6 +142,7 @@ public final class MainController {
     private final ReadOnlyBooleanWrapper canStop = new ReadOnlyBooleanWrapper();
 
     private final ObjectProperty<Path> folder = new SimpleObjectProperty<>();
+    private final ProblemsViewModel problems = new ProblemsViewModel();
     private EditorTabs editorTabs;
     private EditorSession editorSession;
 
@@ -327,6 +332,11 @@ public final class MainController {
                 programCounter -> this.programCounterLabel
                         .setText(Messages.getString("main.programCounter.pattern")
                                 .formatted(FormatUtil.hexadecimal(programCounter.intValue()))));
+
+        // The problems view can be closed
+        this.problems.track(this.editorTabs.getSourceOrigins());
+        this.problemsButton.textProperty().bind(this.problems.totalProblemsCountProperty()
+                .map(count -> Messages.getString("main.problems.pattern").formatted(count)));
     }
 
     /// Handles the window shown event.
@@ -997,13 +1007,13 @@ public final class MainController {
 
     private void updateEditPositionBinding(final EditorView newEditorView) {
         // Unbind from the old editor
-        this.editPositionLabel.textProperty().unbind();
-        this.editPositionLabel.setText("");
+        this.editPositionButton.textProperty().unbind();
+        this.editPositionButton.setText("");
         this.problemLabel.textProperty().unbind();
         this.problemLabel.setText("");
         // Bind to new editor
         if (newEditorView != null) {
-            this.editPositionLabel.textProperty().bind(newEditorView.editPositionProperty()
+            this.editPositionButton.textProperty().bind(newEditorView.editPositionProperty()
                     .map(pos -> Messages.getString("main.editPosition.pattern").formatted(
                             Integer.valueOf(pos.displayLine()),
                             Integer.valueOf(pos.displayColumn()))));
