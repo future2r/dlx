@@ -88,7 +88,7 @@ final class EditorViewTest {
         FxToolkit.run(() -> {
             final var bar = view.getRoot().lookup("#changedBar");
             assertFalse(bar.isVisible());
-            view.getViewModel().checkFile();
+            view.getViewModel().checkFile(Runnable::run, Runnable::run);
             assertTrue(bar.isVisible());
 
             ((Button) bar.lookup(".button")).fire();

@@ -119,7 +119,7 @@ final class OpenBuffersTest {
         final var linkedMain = editor("link/main.s", ".include \"part.s\"\n.text\ntrap 0\n");
 
         Files.move(folder, this.dir.resolve("away"));
-        linkedPart.checkFile();
+        linkedPart.checkFile(Runnable::run, Runnable::run);
 
         assertTrue(linkedMain.compile());
         linkedPart.sourceProperty().set(".text\ntrap 1\ntrap 2\n");

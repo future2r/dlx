@@ -53,6 +53,7 @@ public final class UserPreferences {
 
     private static final String ROOT_NODE = "name/ulbricht/dlx";
     private static final String RECENT_DIRECTORY_KEY = RECENT_DIRECTORY_PROPERTY;
+    private static final String FOLDER_KEY = "folder";
     private static final String MEMORY_SIZE_KEY = MEMORY_SIZE_PROPERTY;
     private static final String PROCESSOR_SPEED_KEY = PROCESSOR_SPEED_PROPERTY;
     private static final String THEME_KEY = THEME_PROPERTY;
@@ -119,6 +120,22 @@ public final class UserPreferences {
     public void putMostRecentlyUsedDirectory(final Path directory) {
         putPath(RECENT_DIRECTORY_KEY, directory);
         notifyPreferenceChangeListeners(RECENT_DIRECTORY_PROPERTY, getRecentDirectory());
+    }
+
+    /// {@return the folder shown in the folder view, if there is one. It may be out of reach.}
+    public Optional<Path> getFolder() {
+        try {
+            return Optional.ofNullable(this.preferences.get(FOLDER_KEY, null)).map(Path::of);
+        } catch (InvalidPathException _) {
+            return Optional.empty();
+        }
+    }
+
+    /// Set the folder shown in the folder view.
+    ///
+    /// @param folder the folder to set, or null to remove the preference
+    public void putFolder(final Path folder) {
+        putPath(FOLDER_KEY, folder);
     }
 
     /// {@return the memory size, or [MemorySize#SMALL] if not set or invalid}

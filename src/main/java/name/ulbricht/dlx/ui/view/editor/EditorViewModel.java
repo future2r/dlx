@@ -5,11 +5,17 @@ import static java.util.Objects.requireNonNull;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
@@ -52,7 +58,17 @@ import name.ulbricht.dlx.ui.view.problems.SourceOrigin;
 /// the main controller can open the file on demand.
 public final class EditorViewModel implements SourceOrigin {
 
-    private static final System.Logger LOG = System.getLogger(EditorViewModel.class.getName());
+    /// A check of the file that has not been evaluated yet.
+    ///
+    /// @param reading    the reading of the file
+    /// @param version    the file version when the reading began
+    /// @param reader     runs the reading of the file
+    /// @param uiExecutor runs the changes of this view model
+    private record Check(FutureTask<FileState> reading, int version, Executor reader, Executor uiExecutor) {
+    }
+
+    /// How long saving waits until a check has closed the file, which Windows does not replace before.
+    private static final Duration READING_LIMIT = Duration.ofSeconds(10);
 
     private static final AtomicInteger UNTITLED_COUNTER = new AtomicInteger();
 
@@ -75,6 +91,11 @@ public final class EditorViewModel implements SourceOrigin {
     private Path canonicalFile;
     // Whether the file was deleted, so that its source exists only in this editor
     private boolean missing;
+    // Counts how often this editor loaded, saved or accepted the file: what was read before is outdated
+    private int fileVersion;
+    // The running check of the file, or `null`, and whether to check it once more afterwards
+    private Check check;
+    private boolean checkAgain;
 
     private final ObservableList<Diagnostic> modifiableDiagnostics = FXCollections.observableArrayList();
     // Source-attributed view used by SourceOrigin.diagnosticsProperty: only
@@ -298,6 +319,7 @@ public final class EditorViewModel implements SourceOrigin {
         this.canonicalFile = null;
         this.file.set(null);
         this.knownContent = example;
+        this.fileVersion++;
     }
 
     /// Loads the content of the specified file into the editor.
@@ -306,14 +328,18 @@ public final class EditorViewModel implements SourceOrigin {
     void loadFile(final Path fileToLoad) throws IOException {
         requireNonNull(fileToLoad);
 
-        final var content = SourceFile.read(fileToLoad);
+        showContent(SourceFile.read(fileToLoad));
+        this.canonicalFile = SourceFile.canonicalPath(fileToLoad);
+        this.file.set(fileToLoad);
+    }
+
+    private void showContent(final String content) {
         this.setSource(content);
         this.missing = false;
         this.dirty.set(false);
-        this.canonicalFile = SourceFile.canonicalPath(fileToLoad);
-        this.file.set(fileToLoad);
         this.knownContent = content;
         this.changedOnDisk.set(false);
+        this.fileVersion++;
     }
 
     /// {@return a read-only property indicating whether another program changed the file
@@ -332,33 +358,93 @@ public final class EditorViewModel implements SourceOrigin {
     /// changes, a changed file is loaded again; otherwise [#changedOnDiskProperty] asks
     /// for a decision. The source of a deleted file exists only in this editor and
     /// therefore counts as modified until the file exists again.
-    public void checkFile() {
+    ///
+    /// @param reader     runs the reading of the file, which can take a long time
+    /// @param uiExecutor runs the changes of this view model
+    public void checkFile(final Executor reader, final Executor uiExecutor) {
         final var current = getFile();
         if (current == null) {
             return;
         }
-        // Without its folder, such as on a disconnected drive, the path cannot be resolved
-        if (Files.exists(current.toAbsolutePath().getParent())) {
-            this.canonicalFile = SourceFile.canonicalPath(current);
+        // A file that does not answer must not collect more and more waiting threads
+        if (this.check != null) {
+            this.checkAgain = true;
+            return;
         }
-        if (Files.notExists(current)) {
+
+        final var started = new Check(new FutureTask<>(() -> FileState.read(current)), this.fileVersion,
+                reader, uiExecutor);
+        this.check = started;
+        reader.execute(() -> {
+            started.reading().run();
+            uiExecutor.execute(() -> evaluate(started));
+        });
+    }
+
+    /// Waits for a running check of the file and applies its result, so that the next action uses
+    /// the current state of the file.
+    ///
+    /// @param limit how long to wait for a file that does not answer; its check goes on afterwards
+    /// @return whether the state of the file is known, `false` if the check still goes on
+    public boolean finishCheck(final Duration limit) {
+        final var start = System.nanoTime();
+        while (this.check != null && awaitReading(limit.minusNanos(System.nanoTime() - start))) {
+            evaluate(this.check);
+        }
+        return this.check == null;
+    }
+
+    /// {@return whether the running check has read the file within the time limit}
+    private boolean awaitReading(final Duration limit) {
+        try {
+            this.check.reading().get(Math.max(0, limit.toNanos()), TimeUnit.NANOSECONDS);
+            return true;
+        } catch (ExecutionException _) {
+            return true;
+        } catch (TimeoutException _) {
+            return false;
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private void evaluate(final Check finished) {
+        // An action that waited for the check has evaluated it already
+        if (finished != this.check) {
+            return;
+        }
+        this.check = null;
+        if (finished.version() != this.fileVersion) {
+            // Loading the outdated content would undo what was saved meanwhile
+            this.checkAgain = true;
+        } else if (finished.reading().state() == Future.State.SUCCESS) {
+            update(finished.reading().resultNow());
+        }
+        if (this.checkAgain) {
+            this.checkAgain = false;
+            checkFile(finished.reader(), finished.uiExecutor());
+        }
+    }
+
+    private void update(final FileState state) {
+        if (state.canonical() != null) {
+            this.canonicalFile = state.canonical();
+        }
+        if (state.missing()) {
             this.changedOnDisk.set(false);
             this.missing = true;
             updateDirty();
             return;
         }
         // A file that is only out of reach, such as on a disconnected drive, is still missing
-        if (this.missing && Files.isRegularFile(current)) {
+        if (this.missing && state.regularFile()) {
             this.missing = false;
             updateDirty();
         }
-        if (detectChange() && !isDirty()) {
-            try {
-                reloadFile();
-            } catch (final IOException ex) {
-                // The user decides about a file that is not readable any more
-                LOG.log(System.Logger.Level.DEBUG, "Cannot load the changed file " + current, ex);
-            }
+        // The user decides about a file that is not readable any more
+        if (detectChange(state) && !isDirty() && state.content() != null) {
+            showContent(state.content());
         }
     }
 
@@ -368,7 +454,7 @@ public final class EditorViewModel implements SourceOrigin {
     /// @param fileToSave the file to save to
     /// @return whether there are such changes
     public boolean overwritesForeignChanges(final Path fileToSave) {
-        return isOwnFile(fileToSave) && detectChange();
+        return isOwnFile(fileToSave) && detectChange(FileState.read(getFile()));
     }
 
     /// {@return whether saving to the given file would replace the different line ends in
@@ -384,38 +470,17 @@ public final class EditorViewModel implements SourceOrigin {
         return getFile() != null && SourceFile.canonicalPath(getFile()).equals(SourceFile.canonicalPath(other));
     }
 
-    private boolean detectChange() {
-        final var current = getFile();
+    private boolean detectChange(final FileState state) {
         // What is not a file any more has no content that could get lost
-        this.changedOnDisk.set(Files.isRegularFile(current) && !isKnown(current));
+        this.changedOnDisk.set(state.regularFile() && !isKnown(state));
         return isChangedOnDisk();
     }
 
-    private boolean isKnown(final Path current) {
+    private boolean isKnown(final FileState state) {
         if (this.knownContent != null) {
-            return this.knownContent.equals(readContent(current));
+            return this.knownContent.equals(state.content());
         }
-        return this.keptBytes != null && Arrays.equals(this.keptBytes, readBytes(current));
-    }
-
-    /// {@return the bytes of a file, or `null` if it cannot be read}
-    private static byte[] readBytes(final Path fileToRead) {
-        try {
-            return Files.readAllBytes(fileToRead);
-        } catch (final IOException ex) {
-            LOG.log(System.Logger.Level.DEBUG, "Cannot read " + fileToRead, ex);
-            return null;
-        }
-    }
-
-    /// {@return the content of a file, or `null` if it cannot be read}
-    private static String readContent(final Path fileToRead) {
-        try {
-            return SourceFile.read(fileToRead);
-        } catch (final IOException ex) {
-            LOG.log(System.Logger.Level.DEBUG, "Cannot read " + fileToRead, ex);
-            return null;
-        }
+        return this.keptBytes != null && Arrays.equals(this.keptBytes, state.bytes());
     }
 
     /// Discards the source of this editor and loads the file again.
@@ -428,9 +493,11 @@ public final class EditorViewModel implements SourceOrigin {
     /// Keeps the source of this editor although the file was changed. Saving overwrites
     /// the file with it.
     void keepSource() {
-        this.knownContent = readContent(getFile());
-        this.keptBytes = this.knownContent == null ? readBytes(getFile()) : null;
+        final var state = FileState.read(getFile());
+        this.knownContent = state.content();
+        this.keptBytes = state.bytes();
         this.changedOnDisk.set(false);
+        this.fileVersion++;
         updateDirty();
     }
 
@@ -443,6 +510,10 @@ public final class EditorViewModel implements SourceOrigin {
         requireNonNull(fileToSave);
 
         final var content = getSource();
+        // The result is outdated after saving and therefore not applied
+        if (this.check != null && isOwnFile(fileToSave)) {
+            awaitReading(READING_LIMIT);
+        }
         SourceFile.write(fileToSave, content);
         this.missing = false;
         this.dirty.set(false);
@@ -450,6 +521,7 @@ public final class EditorViewModel implements SourceOrigin {
         this.file.set(fileToSave);
         this.knownContent = content;
         this.changedOnDisk.set(false);
+        this.fileVersion++;
     }
 
     /// Compiles the current source code. Included files are read again, as

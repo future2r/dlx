@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import javafx.application.ColorScheme;
 import javafx.application.Platform;
@@ -45,6 +46,7 @@ import name.ulbricht.dlx.ui.event.TextPositionEvent;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.view.ViewServices;
 import name.ulbricht.dlx.ui.view.editor.EditorView;
+import name.ulbricht.dlx.ui.view.folder.FolderView;
 import name.ulbricht.dlx.ui.view.outline.OutlineItem;
 import name.ulbricht.dlx.ui.view.outline.OutlineTreeTableRowFactory;
 import name.ulbricht.dlx.ui.view.outline.OutlineView;
@@ -181,10 +183,104 @@ final class MainControllerTest {
         Files.writeString(this.dir.resolve("part.s"), ".text\ntrap 1\ntrap 0\n");
 
         FxToolkit.run(() -> {
-            window.controller().getEditorTabs().checkFiles();
             assertEquals("main.s", editor(window).getName());
+            window.controller().getEditorTabs().checkFiles();
+        });
+        MainWindow.waitUntil(() -> Boolean.valueOf(
+                editor(window).getViewModel().getParsedProgram().code().size() == 2));
+    }
+
+    @Test
+    @DisplayName("compiling right after returning to the window uses the changed file")
+    void compileDuringCheck() throws Exception {
+        final var window = open("main.s", ".text\ntrap 0\n");
+        Files.writeString(this.dir.resolve("main.s"), ".text\ntrap 1\ntrap 0\n");
+
+        FxToolkit.run(() -> {
+            window.controller().getEditorTabs().checkFiles();
+            window.menuItem(LOAD).fire();
+            assertEquals(".text\ntrap 1\ntrap 0\n", editor(window).getViewModel().getSource());
+        });
+    }
+
+    @Test
+    @DisplayName("closing right after returning to the window asks about the source of a deleted file")
+    void closeDuringCheck() throws Exception {
+        final var window = open("main.s", ".text\n");
+        Files.delete(this.dir.resolve("main.s"));
+
+        FxToolkit.run(() -> {
+            window.controller().getEditorTabs().checkFiles();
+            answerDialog(ButtonBar.ButtonData.CANCEL_CLOSE);
+            assertTrue(closeRequest(window).isConsumed());
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "OK_DONE, false", "CANCEL_CLOSE, true" })
+    @DisplayName("a program whose file does not answer is closed only after a question")
+    void closeUnchecked(final ButtonBar.ButtonData answer, final boolean staysOpen) throws Exception {
+        final var window = open("main.s", ".text\n");
+
+        FxToolkit.run(() -> {
+            editor(window).getViewModel().checkFile(_ -> { }, Runnable::run);
+            answerDialog(answer);
+            assertEquals(Boolean.valueOf(staysOpen), Boolean.valueOf(closeRequest(window).isConsumed()));
+        });
+    }
+
+    @Test
+    @DisplayName("compiling waits for a file that the changed program includes only now")
+    void compileNewInclude() throws Exception {
+        final var main = Files.writeString(this.dir.resolve("main.s"), ".text\ntrap 0\n");
+        final var window = open("part.s", ".text\ntrap 0\n");
+        final var part = FxToolkit.call(() -> editor(window).getViewModel());
+        FxToolkit.run(() -> window.controller().getEditorTabs().open(main));
+        Files.writeString(main, ".include \"part.s\"\n");
+        Files.writeString(this.dir.resolve("part.s"), ".text\ntrap 1\ntrap 0\n");
+
+        FxToolkit.run(() -> {
+            part.checkFile(task -> Thread.ofPlatform().start(() -> {
+                pause();
+                task.run();
+            }), Platform::runLater);
+            editor(window).getViewModel().checkFile(Runnable::run, Platform::runLater);
+            window.menuItem(LOAD).fire();
             assertEquals(2, editor(window).getViewModel().getParsedProgram().code().size());
         });
+    }
+
+    private static void pause() {
+        try {
+            Thread.sleep(300);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Test
+    @DisplayName("an opened folder is shown, gets saved files and is shown again after a restart")
+    void folder() throws Exception {
+        final var window = open("main.s", ".text\n");
+        assertTrue(folderView(window).isEmpty());
+        try {
+            FxToolkit.run(() -> window.controller().openFolder(this.dir));
+            final var root = folderView(window).orElseThrow().getViewModel().getRoot();
+            MainWindow.waitUntil(() -> Boolean.valueOf(root.getChildren().size() == 1));
+
+            FxToolkit.run(() -> window.controller().getEditorTabs().saveAs(editor(window), this.dir.resolve("new.s")));
+            MainWindow.waitUntil(() -> Boolean.valueOf(root.getChildren().size() == 2));
+
+            final var restarted = folderView(open("main.s", ".text\n")).orElseThrow().getViewModel().getRoot();
+            MainWindow.waitUntil(() -> Boolean.valueOf(restarted.getChildren().size() == 2));
+        } finally {
+            ViewServices.userPreferences().putFolder(null);
+        }
+    }
+
+    private static Optional<FolderView> folderView(final MainWindow window) {
+        return window.tabs().map(Tab::getUserData).filter(FolderView.class::isInstance).map(FolderView.class::cast)
+                .findFirst();
     }
 
     @Test

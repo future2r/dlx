@@ -15,6 +15,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import javafx.stage.DirectoryChooser?>
 <?import javafx.stage.FileChooser?>
 <?import name.ulbricht.dlx.ui.view.main.MainViewModel?>
 <?import name.ulbricht.dlx.ui.view.main.RunService?>
@@ -33,6 +34,7 @@
         <ViewServices fx:id="userPreferences" fx:factory="userPreferences"/>
         <FileChooser fx:id="openFileChooser" title="%main.fileChooser.open.title"/>
         <FileChooser fx:id="saveFileChooser" title="%main.fileChooser.save.title"/>
+        <DirectoryChooser fx:id="folderChooser" title="%main.folderChooser.title"/>
         <MainViewModel fx:id="viewModel">
             <uiExecutor>
                 <ViewServices fx:factory="uiExecutor"/>
@@ -59,6 +61,7 @@
                     <fx:include source="/name/ulbricht/dlx/ui/icon/folder_open_16_regular.fxml" styleClass="fluent-icon-orange"/>
                 </graphic>
             </MenuItem>
+            <MenuItem text="%main.menu.file.openFolder.text" accelerator="Ctrl+Shift+O" onAction="#handleOpenFolder"/>
             <Menu fx:id="openRecentMenu" text="%main.menu.file.openRecent.text">
                 <SeparatorMenuItem/>
                 <MenuItem text="%main.menu.file.openRecent.clear.text" onAction="#handleClearRecent"/>
@@ -115,6 +118,7 @@
 
         <!-- view menu -->
         <Menu text="%main.menu.view.text">
+            <MenuItem text="%main.menu.view.folder.text" onAction="#handleShowFolder"/>
             <MenuItem text="%main.menu.view.outline.text" onAction="#handleShowOutline"/>
             <MenuItem text="%main.menu.view.reference.text" onAction="#handleShowReference"/>
             <SeparatorMenuItem/>

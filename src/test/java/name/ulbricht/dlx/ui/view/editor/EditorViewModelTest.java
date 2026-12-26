@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.util.ArrayList;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +30,7 @@ final class EditorViewModelTest {
     private Path dir;
     private Path file;
     private EditorViewModel editor;
+    private volatile long pauseEnd = Long.MAX_VALUE;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -41,7 +44,7 @@ final class EditorViewModelTest {
     void reloaded() throws IOException {
         Files.writeString(this.file, FOREIGN);
 
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
 
         assertState(FOREIGN, false, false);
     }
@@ -76,7 +79,7 @@ final class EditorViewModelTest {
         edit();
         Files.setLastModifiedTime(this.file, FileTime.fromMillis(0));
 
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
 
         assertState(EDITED, true, false);
     }
@@ -100,7 +103,7 @@ final class EditorViewModelTest {
     void deleted() throws IOException {
         Files.delete(this.file);
 
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
 
         assertState(LOADED, true, false);
         assertFalse(this.editor.overwritesForeignChanges(this.file));
@@ -113,19 +116,19 @@ final class EditorViewModelTest {
     void unreadable() throws IOException {
         Files.write(this.file, new byte[] { (byte) 0xFC });
 
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
 
         assertState(LOADED, false, true);
         assertThrows(IOException.class, this.editor::reloadFile);
         this.editor.keepSource();
         assertState(LOADED, true, false);
 
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
         assertState(LOADED, true, false);
         assertFalse(this.editor.overwritesForeignChanges(this.file));
 
         Files.write(this.file, new byte[] { (byte) 0xFD });
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
         assertState(LOADED, true, true);
     }
 
@@ -134,12 +137,12 @@ final class EditorViewModelTest {
     void restored() throws IOException {
         for (final var content : new String[] { LOADED, FOREIGN }) {
             Files.delete(this.file);
-            this.editor.checkFile();
-            this.editor.checkFile();
+            this.editor.checkFile(Runnable::run, Runnable::run);
+            this.editor.checkFile(Runnable::run, Runnable::run);
             assertTrue(this.editor.isDirty());
 
             Files.writeString(this.file, content);
-            this.editor.checkFile();
+            this.editor.checkFile(Runnable::run, Runnable::run);
 
             assertState(content, false, false);
         }
@@ -149,10 +152,10 @@ final class EditorViewModelTest {
     @DisplayName("the source of a missing file stays modified while something else has its name")
     void replacedByDirectory() throws IOException {
         Files.delete(this.file);
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
         Files.createDirectory(this.file);
 
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
 
         assertState(LOADED, true, false);
     }
@@ -168,7 +171,7 @@ final class EditorViewModelTest {
         assertEquals(folder.toRealPath().resolve("part.s"), canonical.orElseThrow());
 
         final var away = Files.move(folder, this.dir.resolve("away"));
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
         Files.move(away, folder);
 
         assertEquals(canonical, this.editor.canonicalPath());
@@ -179,11 +182,11 @@ final class EditorViewModelTest {
     @DisplayName("edits stay modified when a missing file exists again")
     void restoredAfterEdit() throws IOException {
         Files.delete(this.file);
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
         edit();
         Files.writeString(this.file, LOADED);
 
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
 
         assertState(EDITED, true, false);
     }
@@ -208,7 +211,7 @@ final class EditorViewModelTest {
     @DisplayName("undoing the changes does not hide that the file is missing or has other content")
     void backToLoaded() throws IOException {
         Files.delete(this.file);
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
         edit();
         this.editor.setSource(LOADED);
         this.editor.updateDirty();
@@ -222,12 +225,106 @@ final class EditorViewModelTest {
     }
 
     @Test
+    @DisplayName("a file that does not answer blocks nothing and is checked once more afterwards")
+    void slowFile() throws IOException {
+        final var waiting = new ArrayList<Runnable>();
+        Files.writeString(this.file, FOREIGN);
+        for (var i = 0; i < 3; i++) {
+            this.editor.checkFile(waiting::add, Runnable::run);
+        }
+        assertEquals(1, waiting.size());
+        assertState(LOADED, false, false);
+
+        waiting.getFirst().run();
+        assertState(FOREIGN, false, false);
+        assertEquals(2, waiting.size());
+        waiting.getLast().run();
+        assertEquals(2, waiting.size());
+    }
+
+    @Test
+    @DisplayName("text that was entered or saved during the check is not replaced")
+    void changedDuringCheck() throws IOException {
+        final var results = new ArrayList<Runnable>();
+        Files.writeString(this.file, FOREIGN);
+        this.editor.checkFile(Runnable::run, results::add);
+        this.editor.setSource(EDITED);
+        this.editor.updateDirty();
+        results.removeFirst().run();
+        assertState(EDITED, true, true);
+
+        this.editor.checkFile(Runnable::run, results::add);
+        this.editor.saveFile(this.file);
+        results.removeFirst().run();
+        assertState(EDITED, false, false);
+
+        // The outdated result is replaced by a new one
+        results.removeFirst().run();
+        assertState(EDITED, false, false);
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    @DisplayName("an action can wait for the result of a running check, but not longer than the limit")
+    void finishCheck() throws IOException {
+        final var waiting = new ArrayList<Runnable>();
+        Files.writeString(this.file, FOREIGN);
+        this.editor.checkFile(waiting::add, Runnable::run);
+        assertFalse(this.editor.finishCheck(Duration.ofMillis(1)));
+        assertState(LOADED, false, false);
+
+        final var results = new ArrayList<Runnable>();
+        waiting.removeFirst().run();
+        assertState(FOREIGN, false, false);
+
+        Files.writeString(this.file, LOADED);
+        this.editor.checkFile(Runnable::run, results::add);
+        assertTrue(this.editor.finishCheck(Duration.ofSeconds(10)));
+        assertState(LOADED, false, false);
+
+        // The result was already applied
+        Files.writeString(this.file, FOREIGN);
+        this.editor.setSource(EDITED);
+        this.editor.updateDirty();
+        results.removeFirst().run();
+        assertState(EDITED, true, false);
+        assertTrue(results.isEmpty());
+    }
+
+    @Test
+    @DisplayName("saving waits until a running check has read the file")
+    void saveDuringCheck() throws Exception {
+        final var threads = new ArrayList<Thread>();
+        edit();
+        this.editor.checkFile(task -> threads.add(Thread.ofPlatform().start(() -> {
+            pause();
+            task.run();
+        })), _ -> { });
+
+        this.editor.saveFile(this.file);
+
+        // The check read the file before it was written
+        assertEquals(EDITED, Files.readString(this.file));
+        assertTrue(System.nanoTime() - this.pauseEnd >= 0);
+        threads.getFirst().join();
+    }
+
+    private void pause() {
+        try {
+            Thread.sleep(300);
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+        this.pauseEnd = System.nanoTime();
+    }
+
+    @Test
     @DisplayName("a new program has no file to check")
     void newFile() throws IOException {
         final var untitled = new EditorViewModel();
         untitled.newFile();
 
-        untitled.checkFile();
+        untitled.checkFile(Runnable::run, Runnable::run);
 
         assertFalse(untitled.isDirty());
         assertFalse(untitled.overwritesForeignChanges(this.file));
@@ -257,7 +354,7 @@ final class EditorViewModelTest {
     private void conflict() throws IOException {
         edit();
         Files.writeString(this.file, FOREIGN);
-        this.editor.checkFile();
+        this.editor.checkFile(Runnable::run, Runnable::run);
     }
 
     private void assertState(final String source, final boolean dirty, final boolean changedOnDisk) {

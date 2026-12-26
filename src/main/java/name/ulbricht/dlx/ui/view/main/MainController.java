@@ -1,5 +1,6 @@
 package name.ulbricht.dlx.ui.view.main;
 
+import java.io.File;
 import java.lang.module.ModuleDescriptor.Version;
 import java.nio.file.Path;
 import java.util.List;
@@ -7,10 +8,12 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 import javafx.application.Platform;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
@@ -21,6 +24,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -38,6 +42,7 @@ import name.ulbricht.dlx.ui.util.FormatUtil;
 import name.ulbricht.dlx.ui.view.View;
 import name.ulbricht.dlx.ui.view.console.ConsoleView;
 import name.ulbricht.dlx.ui.view.editor.EditorView;
+import name.ulbricht.dlx.ui.view.folder.FolderView;
 import name.ulbricht.dlx.ui.view.log.LogView;
 import name.ulbricht.dlx.ui.view.memory.MemoryView;
 import name.ulbricht.dlx.ui.view.outline.OutlineView;
@@ -61,6 +66,8 @@ public final class MainController {
     private FileChooser openFileChooser;
     @FXML
     private FileChooser saveFileChooser;
+    @FXML
+    private DirectoryChooser folderChooser;
     @FXML
     private MainViewModel viewModel;
     @FXML
@@ -107,6 +114,7 @@ public final class MainController {
     private final ReadOnlyBooleanWrapper canReset = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canStop = new ReadOnlyBooleanWrapper();
 
+    private final ObjectProperty<Path> folder = new SimpleObjectProperty<>();
     private EditorTabs editorTabs;
 
     /// Creates a new main controller instance.
@@ -128,7 +136,8 @@ public final class MainController {
     @FXML
     private void initialize() {
         this.editorTabs = new EditorTabs(this.editorsTabPane, this.openFileChooser, this.saveFileChooser,
-                this.userPreferences, () -> this.window);
+                this.userPreferences, () -> this.window, this::refreshFolder);
+        this.folder.set(this.userPreferences.getFolder().orElse(null));
 
         observePreferences();
         updateOpenRecentMenu();
@@ -249,6 +258,7 @@ public final class MainController {
         this.focusSubscription = this.window.focusedProperty().subscribe(focused -> {
             if (focused.booleanValue()) {
                 this.editorTabs.checkFiles();
+                refreshFolder();
             }
         });
 
@@ -439,6 +449,30 @@ public final class MainController {
         this.editorTabs.chooseAndOpen();
     }
 
+    @FXML
+    private void handleOpenFolder() {
+        this.folderChooser.setInitialDirectory(this.userPreferences.getRecentDirectory().toFile());
+        Optional.ofNullable(this.folderChooser.showDialog(this.window)).map(File::toPath).ifPresent(this::openFolder);
+    }
+
+    /// Shows a folder in the folder view. The file dialogs start there, too.
+    void openFolder(final Path newFolder) {
+        this.userPreferences.putFolder(newFolder);
+        this.userPreferences.putMostRecentlyUsedDirectory(newFolder);
+        this.folder.set(newFolder);
+        showView(FolderView.class, this::createFolderView);
+        refreshFolder();
+    }
+
+    private void refreshFolder() {
+        this.primarySideBarTabPane.getTabs().stream().map(Tab::getUserData)
+                .forEach(view -> {
+                    if (view instanceof final FolderView folderView) {
+                        folderView.getViewModel().refresh();
+                    }
+                });
+    }
+
     private void handleOpenRecent(final ActionEvent event) {
         if (event.getSource() instanceof final MenuItem menuItem && menuItem.getUserData() instanceof final Path file) {
             this.editorTabs.open(file);
@@ -495,6 +529,15 @@ public final class MainController {
     @FXML
     private void handlePaste() {
         this.editorTabs.getActiveEditor().ifPresent(EditorView::paste);
+    }
+
+    @FXML
+    private void handleShowFolder() {
+        if (this.folder.get() == null) {
+            handleOpenFolder();
+        } else {
+            showView(FolderView.class, this::createFolderView);
+        }
     }
 
     @FXML
@@ -605,6 +648,9 @@ public final class MainController {
     }
 
     private void openDefaultViews() {
+        if (this.folder.get() != null) {
+            showView(FolderView.class, this::createFolderView);
+        }
         showView(ReferenceView.class, ReferenceView::load);
         showView(OutlineView.class, this::createOutlineView);
         showView(PipelineView.class, this::createPipelineView);
@@ -613,6 +659,12 @@ public final class MainController {
         showView(ProblemsView.class, this::createProblemsView);
         showView(LogView.class, LogView::load);
         showView(ConsoleView.class, ConsoleView::load);
+    }
+
+    private FolderView createFolderView() {
+        final var view = FolderView.load(this.folder);
+        view.setOnOpenFile(this.editorTabs::open);
+        return view;
     }
 
     private OutlineView createOutlineView() {
@@ -657,7 +709,7 @@ public final class MainController {
         final var tab = ViewTabs.create(view);
         tab.setOnCloseRequest(MainController::viewCloseRequest);
         final var tabPane = switch (view) {
-            case OutlineView _, ReferenceView _ -> this.primarySideBarTabPane;
+            case FolderView _, OutlineView _, ReferenceView _ -> this.primarySideBarTabPane;
             case RegistersView _, MemoryView _, PipelineView _ -> this.secondarySideBarTabPane;
             case ProblemsView _, LogView _, ConsoleView _ -> this.panelTabPane;
             default -> this.primarySideBarTabPane;
@@ -734,6 +786,7 @@ public final class MainController {
     }
 
     private Optional<CompiledProgram> compile() {
+        this.editorTabs.finishActiveChecks();
         return this.editorTabs.getActiveEditor().map(editorView -> {
             if (editorView.getViewModel().compile()) {
                 return editorView.getViewModel().getCompiledProgram();

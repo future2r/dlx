@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
@@ -31,6 +32,14 @@ public final class SourceFile {
 
     private static final int MOVE_ATTEMPTS = 5;
     private static final long MOVE_PAUSE_MILLIS = 20;
+
+    /// {@return whether the name of a file has the extension of a source file}
+    ///
+    /// @param file the path to the file
+    public static boolean isSourceFile(final Path file) {
+        final var name = file.toString().toLowerCase(Locale.ROOT);
+        return FILE_EXTENSIONS.stream().anyMatch(name::endsWith);
+    }
 
     /// Reads the content of a source file in UTF-8. A byte order mark is not part of the
     /// content.

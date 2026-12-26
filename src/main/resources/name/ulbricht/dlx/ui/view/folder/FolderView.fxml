@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.TreeView?>
+<?import javafx.scene.layout.StackPane?>
+<?import name.ulbricht.dlx.ui.view.folder.FolderTreeCellFactory?>
+<?import name.ulbricht.dlx.ui.view.folder.FolderViewModel?>
+<?import name.ulbricht.dlx.ui.view.ViewServices?>
+
+<StackPane xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
+    fx:id="folderRoot" fx:controller="name.ulbricht.dlx.ui.view.folder.FolderController">
+
+    <fx:define>
+        <FolderViewModel fx:id="viewModel">
+            <uiExecutor>
+                <ViewServices fx:factory="uiExecutor"/>
+            </uiExecutor>
+        </FolderViewModel>
+    </fx:define>
+
+    <TreeView fx:id="folderTreeView" onKeyPressed="#handleKeyPressed">
+        <cellFactory>
+            <FolderTreeCellFactory onAction="#handleRowAction"/>
+        </cellFactory>
+    </TreeView>
+
+</StackPane>

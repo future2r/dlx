@@ -19,6 +19,7 @@ module name.ulbricht.dlx {
     opens name.ulbricht.dlx.ui.view to javafx.fxml;
     opens name.ulbricht.dlx.ui.view.console to javafx.base, javafx.fxml;
     opens name.ulbricht.dlx.ui.view.editor to javafx.base, javafx.fxml;
+    opens name.ulbricht.dlx.ui.view.folder to javafx.base, javafx.fxml;
     opens name.ulbricht.dlx.ui.view.main to javafx.fxml;
     opens name.ulbricht.dlx.ui.view.memory to javafx.fxml;
     opens name.ulbricht.dlx.ui.view.log to javafx.base, javafx.fxml;

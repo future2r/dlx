@@ -6,15 +6,18 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-import javafx.application.Platform;
+
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -32,6 +35,7 @@ import name.ulbricht.dlx.io.SourceFile;
 import name.ulbricht.dlx.ui.event.TextPositionEvent;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
+import name.ulbricht.dlx.ui.view.ViewServices;
 import name.ulbricht.dlx.ui.view.editor.EditorView;
 import name.ulbricht.dlx.ui.view.editor.EditorViewModel;
 import name.ulbricht.dlx.ui.view.problems.SourceOrigin;
@@ -41,11 +45,15 @@ import name.ulbricht.dlx.ui.workspace.OpenBuffers;
 /// collects the sources that can have problems.
 final class EditorTabs {
 
+    /// How long an action waits for files that are being checked. The window does not respond meanwhile.
+    private static final Duration CHECK_LIMIT = Duration.ofSeconds(2);
+
     private final TabPane tabPane;
     private final FileChooser openFileChooser;
     private final FileChooser saveFileChooser;
     private final UserPreferences userPreferences;
     private final Supplier<Window> window;
+    private final Runnable onSaved;
 
     private final ReadOnlyObjectWrapper<EditorView> activeEditor = new ReadOnlyObjectWrapper<>();
     private final ObservableList<SourceOrigin> sourceOrigins = FXCollections.observableArrayList();
@@ -63,13 +71,15 @@ final class EditorTabs {
     /// @param saveFileChooser the dialog for saving a file
     /// @param userPreferences the preferences with the recent files and folder
     /// @param window          supplies the owner of the dialogs, which exists only after the view is shown
+    /// @param onSaved         called after an editor was saved to a file
     EditorTabs(final TabPane tabPane, final FileChooser openFileChooser, final FileChooser saveFileChooser,
-            final UserPreferences userPreferences, final Supplier<Window> window) {
+            final UserPreferences userPreferences, final Supplier<Window> window, final Runnable onSaved) {
         this.tabPane = requireNonNull(tabPane);
         this.openFileChooser = requireNonNull(openFileChooser);
         this.saveFileChooser = requireNonNull(saveFileChooser);
         this.userPreferences = requireNonNull(userPreferences);
         this.window = requireNonNull(window);
+        this.onSaved = requireNonNull(onSaved);
 
         configureFileChoosers();
 
@@ -79,10 +89,6 @@ final class EditorTabs {
     }
 
     private void configureFileChoosers() {
-        // Set initial directory from preference
-        updateFileChooserDirectories();
-        this.userPreferences.addPreferenceChangeListener(UserPreferences.RECENT_DIRECTORY_PROPERTY,
-                _ -> Platform.runLater(this::updateFileChooserDirectories));
 
         // Set the extension filters for the file choosers
         final var extensionFilters = List.of(
@@ -116,9 +122,35 @@ final class EditorTabs {
         return this.unmodifiableSourceOrigins;
     }
 
-    /// Looks whether other programs changed the files of the open editors.
+    /// Looks whether other programs changed the files of the open editors. Every file is read by a
+    /// thread of its own, so that one on a drive without a connection blocks nothing else.
     void checkFiles() {
-        getEditors().forEach(editorView -> editorView.getViewModel().checkFile());
+        getEditors().forEach(editorView -> editorView.getViewModel().checkFile(
+                task -> Thread.ofPlatform().daemon().name("file-checker").start(task), ViewServices.uiExecutor()));
+    }
+
+    /// Waits for the running checks of the files that the program of the active editor consists of,
+    /// but together not longer than the limit.
+    void finishActiveChecks() {
+        final var start = System.nanoTime();
+        final var finished = new HashSet<EditorViewModel>();
+        var next = getActiveEditor().map(EditorView::getViewModel);
+        while (next.isPresent()) {
+            next.get().finishCheck(CHECK_LIMIT.minusNanos(System.nanoTime() - start));
+            finished.add(next.get());
+            // The changed text of a file can include further files
+            next = findIncluded(finished);
+        }
+    }
+
+    /// {@return an open editor of a file that the program of the active editor includes}
+    ///
+    /// @param except the editors to leave out
+    private Optional<EditorViewModel> findIncluded(final Set<EditorViewModel> except) {
+        return getActiveEditor().map(EditorView::getViewModel).flatMap(active -> getEditors().stream()
+                .map(EditorView::getViewModel)
+                .filter(editor -> !except.contains(editor) && active.dependsOn(editor::hasFile))
+                .findFirst());
     }
 
     /// Asks for every modified editor whether to save it.
@@ -281,12 +313,15 @@ final class EditorTabs {
         this.sourceOrigins.setAll(snapshot);
     }
 
-    /// Checks if the editor is dirty and, if so, asks the user whether to save.
+    /// Checks if the editor is dirty and, if so, asks the user whether to save. Also asks if it is
+    /// unknown whether the file still exists, because the source of a deleted file exists only in
+    /// its editor.
     /// Returns `true` if the caller may proceed (saved or discarded), `false` if the
     /// user cancelled.
     private boolean confirmSaveIfDirty(final EditorView editor) {
+        final var checked = editor.getViewModel().finishCheck(CHECK_LIMIT);
         if (!editor.getViewModel().isDirty()) {
-            return true;
+            return checked || confirmWarning("main.close.unchecked", "main.close.anyway", editor);
         }
 
         final var message = Messages.getString("main.save.confirm").formatted(editor.getName());
@@ -340,12 +375,15 @@ final class EditorTabs {
 
     private boolean saveToFile(final EditorView editor, final Path file) {
         final var editorViewModel = editor.getViewModel();
-        if (editorViewModel.overwritesForeignChanges(file) && !confirmSave("main.save.changedOnDisk", editor)
-                || editorViewModel.unifiesLineEnds(file) && !confirmSave("main.save.mixedLineEnds", editor)) {
+        if (editorViewModel.overwritesForeignChanges(file)
+                        && !confirmWarning("main.save.changedOnDisk", "main.save.anyway", editor)
+                || editorViewModel.unifiesLineEnds(file)
+                        && !confirmWarning("main.save.mixedLineEnds", "main.save.anyway", editor)) {
             return false;
         }
         try {
             editorViewModel.saveFile(file);
+            this.onSaved.run();
             return true;
         } catch (final IOException ex) {
             Alerts.error(this.window.get(), Messages.getString("main.save.error").formatted(ex.getMessage()))
@@ -354,14 +392,15 @@ final class EditorTabs {
         }
     }
 
-    /// Asks whether to save an editor although something in its file gets lost.
-    private boolean confirmSave(final String key, final EditorView editor) {
+    /// Asks whether to save or close an editor although something may get lost.
+    private boolean confirmWarning(final String key, final String proceedKey, final EditorView editor) {
         final var message = Messages.getString(key).formatted(editor.getName());
-        return Alerts.warning(this.window.get(), message, Messages.getString("main.save.anyway")).showAndWait()
+        return Alerts.warning(this.window.get(), message, Messages.getString(proceedKey)).showAndWait()
                 .filter(button -> button.getButtonData() == ButtonData.OK_DONE).isPresent();
     }
 
     private Optional<Path> chooseOpenFile() {
+        this.openFileChooser.setInitialDirectory(getInitialDirectory());
         final var selectedFile = Optional.ofNullable(this.openFileChooser.showOpenDialog(this.window.get()))
                 .map(File::toPath);
 
@@ -371,6 +410,7 @@ final class EditorTabs {
     }
 
     private Optional<Path> chooseSaveFile() {
+        this.saveFileChooser.setInitialDirectory(getInitialDirectory());
         final var selectedFile = Optional.ofNullable(this.saveFileChooser.showSaveDialog(this.window.get()))
                 .map(File::toPath);
 
@@ -379,10 +419,10 @@ final class EditorTabs {
         return selectedFile;
     }
 
-    private void updateFileChooserDirectories() {
-        final var dir = this.userPreferences.getRecentDirectory().toFile();
-        this.openFileChooser.setInitialDirectory(dir);
-        this.saveFileChooser.setInitialDirectory(dir);
+    /// {@return the folder for the file dialogs}. It is looked up only for a dialog, because a drive
+    /// without a connection would delay the start of the application.
+    private File getInitialDirectory() {
+        return this.userPreferences.getRecentDirectory().toFile();
     }
 
     private static FileChooser.ExtensionFilter createExtensionFilter(final String key, final List<String> extensions) {

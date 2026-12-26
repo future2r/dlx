@@ -114,8 +114,14 @@ final class UserPreferencesTest {
         this.prefs.putTheme(Theme.DARK);
         this.prefs.addRecentFile(Path.of("first.s"));
         this.prefs.addRecentFile(Path.of("second.s"));
+        assertTrue(this.prefs.getFolder().isEmpty());
+        this.prefs.putFolder(Path.of("sources"));
 
         final var restarted = new UserPreferences();
+
+        assertEquals(Path.of("sources"), restarted.getFolder().orElseThrow());
+        this.prefs.putFolder(null);
+        assertTrue(restarted.getFolder().isEmpty());
 
         assertEquals(Theme.DARK, restarted.getTheme());
         assertEquals(this.prefs.getRecentFiles(), restarted.getRecentFiles());
