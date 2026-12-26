@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -21,6 +22,7 @@ import javafx.event.Event;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TextField;
@@ -442,6 +444,33 @@ final class MainControllerTest {
         } finally {
             ViewServices.userPreferences().putFolder(null);
         }
+    }
+
+    @Test
+    @DisplayName("quick open shows the files of the open folder and opens the selected one")
+    void quickOpen() throws Exception {
+        Files.createDirectories(this.dir.resolve("lib"));
+        Files.writeString(this.dir.resolve("lib/part.s"), ".text\n");
+        final var window = open("main.s", ".text\n");
+        try {
+            FxToolkit.run(() -> window.controller().openFolder(this.dir));
+            Platform.runLater(() -> window.menuItem("main.menu.file.quickOpen.text").fire());
+            MainWindow.waitUntil(() -> Boolean.valueOf(quickOpenList() != null));
+            FxToolkit.run(() -> ((TextField) quickOpenList().getScene().lookup("#queryField")).setText("par"));
+            MainWindow.waitUntil(() -> Boolean.valueOf(quickOpenList().getItems().size() == 1));
+            FxToolkit.run(() -> quickOpenList().fireEvent(
+                    new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false)));
+
+            MainWindow.waitUntil(() -> Boolean.valueOf("part.s".equals(editor(window).getName())));
+        } finally {
+            ViewServices.userPreferences().putFolder(null);
+        }
+    }
+
+    private static ListView<?> quickOpenList() {
+        return Window.getWindows().stream()
+                .map(shown -> (ListView<?>) shown.getScene().lookup("#filesListView"))
+                .filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     private static <T> void select(final TreeView<T> tree, final int file) {

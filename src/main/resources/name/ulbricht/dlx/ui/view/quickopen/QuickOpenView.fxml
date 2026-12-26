@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.net.URL?>
+<?import javafx.scene.control.ButtonType?>
+<?import javafx.scene.control.DialogPane?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.VBox?>
+<?import name.ulbricht.dlx.ui.view.quickopen.QuickOpenCellFactory?>
+<?import name.ulbricht.dlx.ui.view.quickopen.QuickOpenViewModel?>
+<?import name.ulbricht.dlx.ui.view.ViewServices?>
+
+<DialogPane xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
+    fx:id="quickOpenRoot" fx:controller="name.ulbricht.dlx.ui.view.quickopen.QuickOpenController">
+
+    <stylesheets>
+        <URL value="@QuickOpenView.css"/>
+    </stylesheets>
+
+    <fx:define>
+        <QuickOpenViewModel fx:id="viewModel">
+            <uiExecutor>
+                <ViewServices fx:factory="uiExecutor"/>
+            </uiExecutor>
+        </QuickOpenViewModel>
+    </fx:define>
+
+    <content>
+        <VBox fx:id="contentPane">
+            <TextField fx:id="queryField" promptText="%quickOpen.query.prompt" accessibleText="%quickOpen.query.prompt"/>
+            <ListView fx:id="filesListView" VBox.vgrow="ALWAYS" onKeyPressed="#handleKeyPressed">
+                <cellFactory>
+                    <QuickOpenCellFactory onAction="#handleRowAction"/>
+                </cellFactory>
+                <placeholder>
+                    <Label text="%quickOpen.none.text"/>
+                </placeholder>
+            </ListView>
+            <Label fx:id="statusLabel"/>
+        </VBox>
+    </content>
+
+    <buttonTypes>
+        <ButtonType fx:constant="OK"/>
+        <ButtonType fx:constant="CANCEL"/>
+    </buttonTypes>
+
+</DialogPane>

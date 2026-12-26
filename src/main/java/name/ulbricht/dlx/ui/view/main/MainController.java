@@ -50,6 +50,7 @@ import name.ulbricht.dlx.ui.view.outline.OutlineView;
 import name.ulbricht.dlx.ui.view.pipeline.PipelineView;
 import name.ulbricht.dlx.ui.view.preferences.PreferencesView;
 import name.ulbricht.dlx.ui.view.problems.ProblemsView;
+import name.ulbricht.dlx.ui.view.quickopen.QuickOpenView;
 import name.ulbricht.dlx.ui.view.reference.ReferenceView;
 import name.ulbricht.dlx.ui.view.registers.RegistersView;
 import name.ulbricht.dlx.ui.view.search.SearchView;
@@ -473,6 +474,12 @@ public final class MainController {
     private void handleOpenFolder() {
         this.folderChooser.setInitialDirectory(this.userPreferences.getRecentDirectory().toFile());
         Optional.ofNullable(this.folderChooser.showDialog(this.window)).map(File::toPath).ifPresent(this::openFolder);
+    }
+
+    @FXML
+    private void handleQuickOpen() {
+        QuickOpenView.dialog(this.window, this.folder.get(), this.userPreferences.getRecentFiles()).showAndWait()
+                .ifPresent(this.editorTabs::open);
     }
 
     /// Shows a folder in the folder view. The file dialogs start there, too.

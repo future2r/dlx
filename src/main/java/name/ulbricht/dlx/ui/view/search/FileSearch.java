@@ -45,7 +45,7 @@ final class FileSearch {
     private final List<OpenSource> openSources;
     private final BooleanSupplier cancelled;
 
-    // Canonical paths, because links can lead to the same file or folder again
+    // The canonical paths of the files in the folder
     private final Set<Path> visited = new HashSet<>();
     private final List<SearchResult> results = new ArrayList<>();
     private int matchCount;
@@ -69,7 +69,7 @@ final class FileSearch {
     /// Runs the search, which reads all files that are not open.
     Outcome run() {
         if (this.folder != null) {
-            searchFolder(this.folder);
+            SourceFolder.walk(this.folder, this::isFinished, this::searchFile, this::skip);
         }
         for (final var open : this.openSources) {
             if (open.canonical() == null || !this.visited.contains(open.canonical())) {
@@ -84,34 +84,8 @@ final class FileSearch {
         return !this.complete || this.cancelled.getAsBoolean();
     }
 
-    private void searchFolder(final Path path) {
-        if (isFinished() || !this.visited.add(SourceFile.canonicalPath(path))) {
-            return;
-        }
-        final List<SourceFolder.Entry> entries;
-        try {
-            entries = SourceFolder.list(path);
-        } catch (final IOException ex) {
-            skip(path, ex);
-            return;
-        }
-        for (final var entry : entries) {
-            if (entry.folder()) {
-                searchFolder(entry.path());
-            } else {
-                searchFile(entry.path());
-            }
-        }
-    }
-
-    private void searchFile(final Path file) {
-        if (isFinished()) {
-            return;
-        }
-        final var canonical = SourceFile.canonicalPath(file);
-        if (!this.visited.add(canonical)) {
-            return;
-        }
+    private void searchFile(final Path file, final Path canonical) {
+        this.visited.add(canonical);
         final var name = this.folder.relativize(file).toString();
         final var open = this.openSources.stream().filter(source -> canonical.equals(source.canonical())).findFirst();
         if (open.isPresent()) {

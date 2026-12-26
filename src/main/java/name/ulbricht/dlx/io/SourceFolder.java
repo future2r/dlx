@@ -11,10 +11,14 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 
 /// Utility class for reading, creating, renaming and deleting the files and folders of a program.
 public final class SourceFolder {
@@ -59,6 +63,47 @@ public final class SourceFolder {
         }
         result.sort(Entry.ORDER);
         return result;
+    }
+
+    /// Finds all source files in a folder and its subfolders. Links can lead to the same file or
+    /// folder again, but everything is found only once.
+    ///
+    /// @param folder       the path of the folder
+    /// @param stopped      tells whether no more files are needed
+    /// @param onFile       receives the path and the canonical path of each file
+    /// @param onUnreadable receives each folder that cannot be read, and the reason
+    public static void walk(final Path folder, final BooleanSupplier stopped, final BiConsumer<Path, Path> onFile,
+            final BiConsumer<Path, IOException> onUnreadable) {
+        requireNonNull(folder);
+        requireNonNull(stopped);
+        requireNonNull(onFile);
+        requireNonNull(onUnreadable);
+
+        walk(folder, stopped, onFile, onUnreadable, new HashSet<>());
+    }
+
+    private static void walk(final Path folder, final BooleanSupplier stopped, final BiConsumer<Path, Path> onFile,
+            final BiConsumer<Path, IOException> onUnreadable, final Set<Path> visited) {
+        if (stopped.getAsBoolean() || !visited.add(SourceFile.canonicalPath(folder))) {
+            return;
+        }
+        final List<Entry> entries;
+        try {
+            entries = list(folder);
+        } catch (final IOException ex) {
+            onUnreadable.accept(folder, ex);
+            return;
+        }
+        for (final var entry : entries) {
+            if (entry.folder()) {
+                walk(entry.path(), stopped, onFile, onUnreadable, visited);
+            } else if (!stopped.getAsBoolean()) {
+                final var canonical = SourceFile.canonicalPath(entry.path());
+                if (visited.add(canonical)) {
+                    onFile.accept(entry.path(), canonical);
+                }
+            }
+        }
     }
 
     /// {@return whether an entry is a link to the folder that contains it or to a parent of that

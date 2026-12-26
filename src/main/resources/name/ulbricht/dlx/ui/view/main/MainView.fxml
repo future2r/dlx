@@ -62,6 +62,7 @@
                 </graphic>
             </MenuItem>
             <MenuItem text="%main.menu.file.openFolder.text" accelerator="Ctrl+Shift+O" onAction="#handleOpenFolder"/>
+            <MenuItem text="%main.menu.file.quickOpen.text" accelerator="Ctrl+P" onAction="#handleQuickOpen"/>
             <Menu fx:id="openRecentMenu" text="%main.menu.file.openRecent.text">
                 <SeparatorMenuItem/>
                 <MenuItem text="%main.menu.file.openRecent.clear.text" onAction="#handleClearRecent"/>
