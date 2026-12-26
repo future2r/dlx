@@ -243,6 +243,13 @@ final class EditorTabs implements FolderActions {
         return getEditors().stream().allMatch(this::confirmSaveIfDirty);
     }
 
+    /// Sets the folder in which programs that have never been saved look for the files they include.
+    ///
+    /// @param folder the folder, or `null` for none
+    void setBaseFolder(final Path folder) {
+        this.openBuffers.setBaseFolder(folder);
+    }
+
     /// Opens a tab with a new program.
     void openNew() {
         add(EditorView.load(this.openBuffers));

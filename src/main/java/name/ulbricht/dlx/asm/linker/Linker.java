@@ -49,17 +49,16 @@ public final class Linker {
 
     /// Links the master source with any files it transitively includes.
     ///
-    /// The master is always lexed regardless of whether it has a file path; an
-    /// unsaved master can still be linked, but any `.include` directives it contains
-    /// will produce a diagnostic because there is no directory to resolve the
-    /// relative path against.
+    /// The master is always lexed regardless of whether it has a file path. The
+    /// `.include` directives of an unsaved master are resolved against
+    /// [BufferProvider#baseFolder]; without such a folder they produce a diagnostic.
     ///
     /// @param masterId     stable identifier of the master source unit
     /// @param masterPath   the master's file path, or `null` if it has never been
     ///                     saved
     /// @param masterSource the master's current source text
-    /// @param buffers      live-buffer provider; pass [BufferProvider#NONE] to
-    ///                     always read includes from disk
+    /// @param buffers      live-buffer provider, also for the folder of an unsaved master; pass
+    ///                     [BufferProvider#NONE] to always read includes from disk
     /// @return the linked program with diagnostics from lexing each unit plus any
     ///         include-resolution errors
     public LinkedProgram link(
@@ -165,13 +164,13 @@ public final class Linker {
                     "Absolute include paths are not supported: " + raw));
             return null;
         }
-        if (parentPath == null) {
+        final var parentDir = parentPath == null ? state.buffers.baseFolder().orElse(null) : parentPath.getParent();
+        if (parentPath == null && parentDir == null) {
             state.diagnostics.add(linkerError(inc.directive(), parent.id(),
-                    "Cannot resolve include: save this file first to establish a working directory."));
+                    "Cannot resolve include: save this file or open a folder first."));
             return null;
         }
 
-        final var parentDir = parentPath.getParent();
         final var resolved = (parentDir == null ? asPath : parentDir.resolve(asPath)).normalize();
 
         final var canonical = SourceFile.canonicalPath(resolved);

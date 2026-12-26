@@ -143,6 +143,7 @@ public final class MainController {
         this.editorSession = new EditorSession(this.editorTabs,
                 task -> Thread.ofPlatform().daemon().name("session-reader").start(task), ViewServices.uiExecutor());
         this.folder.set(this.userPreferences.getFolder().orElse(null));
+        this.folder.subscribe(this.editorTabs::setBaseFolder);
 
         observePreferences();
         updateOpenRecentMenu();

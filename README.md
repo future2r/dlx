@@ -34,9 +34,9 @@ packaging use it).
 - A number that does not fit into its field is truncated and reported as a warning; one with more than 32 bits is an
   error. Most instructions read their 16-bit field as signed, so an address above 32767 is loaded with `lhi` and `ori`.
 - Unaligned access to words and half-words aborts the program.
-- `.include "relative/path.s"` splices in another source file. The path is relative to the including file; absolute paths
-  and includes from an unsaved file are rejected, cycles are reported. A file may be included more than once. If it is
-  open in the editor, the linker uses the live buffer.
+- `.include "relative/path.s"` splices in another source file. The path is relative to the including file, or to the
+  open folder if that file has never been saved; absolute paths are rejected, cycles are reported. A file may be
+  included more than once. If it is open in the editor, the linker uses the live buffer.
 
 ## Releases
 

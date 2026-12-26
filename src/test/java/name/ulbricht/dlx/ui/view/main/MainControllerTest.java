@@ -29,6 +29,7 @@ import javafx.stage.Window;
 import javafx.stage.WindowEvent;
 
 import jfx.incubator.scene.control.richtext.CodeArea;
+import jfx.incubator.scene.control.richtext.TextPos;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -278,6 +279,37 @@ final class MainControllerTest {
 
             final var restarted = folderView(open("main.s", ".text\n")).orElseThrow().getViewModel().getRoot();
             MainWindow.waitUntil(() -> Boolean.valueOf(restarted.getChildren().size() == 2));
+        } finally {
+            ViewServices.userPreferences().putFolder(null);
+        }
+    }
+
+    @Test
+    @DisplayName("a program that was never saved includes files of the open folder, with unsaved changes")
+    void includeWithoutFile() throws Exception {
+        final var window = open("part.s", ".text\n");
+        try {
+            edit(window);
+            window.fire("main.menu.file.new.text");
+            FxToolkit.run(() -> {
+                final var program = editor(window).getViewModel();
+                type(editor(window), ".include \"part.s\"\n");
+                assertEquals(1, program.getDiagnostics().size());
+
+                window.controller().openFolder(this.dir);
+                assertEquals(List.of(), program.getDiagnostics());
+                final var part = window.controller().getEditorTabs().getEditors().getFirst();
+                type(part, "unknown 1\n");
+                assertFalse(program.includedOriginsProperty().getFirst().diagnosticsProperty().isEmpty());
+            });
+
+            // A program that is new after a restart uses the folder, too
+            final var restarted = open("part.s", ".text\n");
+            restarted.fire("main.menu.file.new.text");
+            FxToolkit.run(() -> {
+                type(editor(restarted), ".include \"part.s\"\n");
+                assertEquals(List.of(), editor(restarted).getViewModel().getDiagnostics());
+            });
         } finally {
             ViewServices.userPreferences().putFolder(null);
         }
@@ -676,6 +708,11 @@ final class MainControllerTest {
         MainWindow.waitUntil(() -> Boolean.valueOf(names(window).size() == 3));
         assertEquals("main.s", FxToolkit.call(() -> editor(window).getName()));
         assertEquals(3, FxToolkit.call(session::getSession).files().size());
+    }
+
+    private static void type(final EditorView editor, final String source) {
+        final var codeArea = (CodeArea) editor.getRoot().lookup("#sourceCodeArea");
+        codeArea.replaceText(TextPos.ZERO, codeArea.getDocumentEnd(), source);
     }
 
     private static List<String> names(final MainWindow window) {

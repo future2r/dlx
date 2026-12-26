@@ -25,6 +25,7 @@ public final class OpenBuffers implements BufferProvider {
     // LinkedHashMap so iteration order matches attach order — primarily a
     // determinism choice; OpenBuffers' behaviour does not depend on order.
     private final Map<EditorViewModel, Subscription> editors = new LinkedHashMap<>();
+    private Path baseFolder;
 
     /// Creates a new, empty registry.
     public OpenBuffers() {
@@ -75,6 +76,20 @@ public final class OpenBuffers implements BufferProvider {
             }
         }
         return Optional.empty();
+    }
+
+    @Override
+    public Optional<Path> baseFolder() {
+        return Optional.ofNullable(this.baseFolder);
+    }
+
+    /// Sets the folder in which programs that have never been saved look for the files they
+    /// include, and re-links these programs.
+    ///
+    /// @param folder the folder, or `null` for none
+    public void setBaseFolder(final Path folder) {
+        this.baseFolder = folder;
+        this.editors.keySet().stream().filter(editor -> editor.getFile() == null).forEach(EditorViewModel::refresh);
     }
 
     /// Re-links every other editor that depends on a file of the originator. The

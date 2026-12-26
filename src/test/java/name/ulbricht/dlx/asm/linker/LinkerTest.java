@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -139,7 +140,33 @@ final class LinkerTest {
             final var source = ".include \"utils.s\"\n";
             final var linked = new Linker().link(UUID.randomUUID(), null, source, BufferProvider.NONE);
 
-            assertSingleError(linked, "save this file first");
+            assertSingleError(linked, "save this file or open a folder first");
+        }
+
+        @Test
+        @DisplayName("include from unsaved master is resolved in the base folder, nested ones in their own")
+        void unsavedMasterInFolder(@TempDir final Path dir) throws IOException {
+            Files.createDirectory(dir.resolve("lib"));
+            Files.writeString(dir.resolve("lib/a.s"), ".include \"b.s\"\n");
+            Files.writeString(dir.resolve("lib/b.s"), "trap 0\n");
+            final var buffers = new BufferProvider() {
+                @Override
+                public Optional<String> sourceFor(final Path canonical) {
+                    return Optional.empty();
+                }
+
+                @Override
+                public Optional<Path> baseFolder() {
+                    return Optional.of(dir);
+                }
+            };
+
+            final var linked = new Linker().link(UUID.randomUUID(), null, ".include \"lib/a.s\"\n", buffers);
+            assertEquals(List.of(), linked.diagnostics());
+            assertEquals(3, linked.units().size());
+
+            assertSingleError(new Linker().link(UUID.randomUUID(), null, ".include \"b.s\"\n", buffers),
+                    "Cannot find include file");
         }
 
         @Test
