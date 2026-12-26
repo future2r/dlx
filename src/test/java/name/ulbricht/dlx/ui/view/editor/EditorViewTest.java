@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import jfx.incubator.scene.control.richtext.CodeArea;
 
 import org.junit.jupiter.api.DisplayName;
@@ -66,6 +67,33 @@ final class EditorViewTest {
         FxToolkit.run(() -> {
             view.showEditPosition(new TextPosition(line, column));
             assertEquals(new TextPosition(shownLine, shownColumn), view.getEditPosition());
+        });
+    }
+
+    @Test
+    @DisplayName("a file that is loaded again keeps the caret in its line and cannot be undone")
+    void reload(@TempDir final Path dir) throws Exception {
+        final var view = load(dir, "trap 1\ntrap 0\n");
+        FxToolkit.run(() -> {
+            new Scene(view.getRoot()).getRoot().applyCss();
+            codeArea(view).appendText("; end");
+            view.showEditPosition(new TextPosition(1, 3));
+        });
+        Files.writeString(dir.resolve("program.s"), "trap 2\ntrap 0\ntrap 0\n");
+
+        FxToolkit.run(() -> {
+            final var bar = view.getRoot().lookup("#changedBar");
+            assertFalse(bar.isVisible());
+            view.getViewModel().checkFile();
+            assertTrue(bar.isVisible());
+
+            ((Button) bar.lookup(".button")).fire();
+
+            assertFalse(bar.isVisible());
+            assertEquals("trap 2\ntrap 0\ntrap 0\n", codeArea(view).getText());
+            assertEquals(new TextPosition(1, 3), view.getEditPosition());
+            assertFalse(view.undoableProperty().get());
+            assertFalse(view.getViewModel().isDirty());
         });
     }
 

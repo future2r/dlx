@@ -137,6 +137,56 @@ final class MainControllerTest {
         assertEquals(CHANGED, Files.readString(this.dir.resolve("main.s")));
     }
 
+    @ParameterizedTest
+    @CsvSource({ "OK_DONE, true", "CANCEL_CLOSE, false" })
+    @DisplayName("changes of another program are overwritten only after a question")
+    void saveOverForeignChange(final ButtonBar.ButtonData answer, final boolean saves) throws Exception {
+        final var window = open("main.s", ".text\n");
+        edit(window);
+        final var file = Files.writeString(this.dir.resolve("main.s"), "; foreign\n");
+
+        FxToolkit.run(() -> {
+            answerDialog(answer);
+            window.menuItem(SAVE).fire();
+        });
+
+        assertEquals(saves ? CHANGED : "; foreign\n", Files.readString(file));
+        assertEquals(Boolean.valueOf(!saves), Boolean.valueOf(window.isEnabled(SAVE)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "OK_DONE, true", "CANCEL_CLOSE, false" })
+    @DisplayName("different line ends are replaced only after a question")
+    void saveMixedLineEnds(final ButtonBar.ButtonData answer, final boolean saves) throws Exception {
+        final var mixed = ".text\n; line\r\n";
+        final var window = open("main.s", mixed);
+        edit(window);
+
+        FxToolkit.run(() -> {
+            answerDialog(answer);
+            window.menuItem(SAVE).fire();
+        });
+
+        assertEquals(saves ? ".text\r\n; line\r\ntrap 0\r\n" : mixed, Files.readString(this.dir.resolve("main.s")));
+    }
+
+    @Test
+    @DisplayName("an included file that another program changed updates the program that includes it")
+    void includeChangedOnDisk() throws Exception {
+        final var main = Files.writeString(this.dir.resolve("main.s"), ".include \"part.s\"\n");
+        final var window = open("part.s", ".text\ntrap 0\n");
+        ViewServices.userPreferences().addRecentFile(main);
+        FxToolkit.run(() -> { });
+        FxToolkit.run(() -> window.recentFile().fire());
+        Files.writeString(this.dir.resolve("part.s"), ".text\ntrap 1\ntrap 0\n");
+
+        FxToolkit.run(() -> {
+            window.controller().checkFiles();
+            assertEquals("main.s", editor(window).getName());
+            assertEquals(2, editor(window).getViewModel().getParsedProgram().code().size());
+        });
+    }
+
     @Test
     @DisplayName("a problem in an included file opens this file at the position of the problem")
     void showProblemOfInclude() throws Exception {

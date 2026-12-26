@@ -2,6 +2,8 @@ package name.ulbricht.dlx.ui.scene.control;
 
 import javafx.scene.control.Alert;
 import javafx.scene.control.Alert.AlertType;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.stage.Window;
 import name.ulbricht.dlx.ui.stage.AppIcons;
@@ -51,6 +53,26 @@ public final class Alerts {
         alert.setContentText(message);
         AppIcons.apply(alert);
         alert.getButtonTypes().setAll(ButtonType.YES, ButtonType.NO, ButtonType.CANCEL);
+        return alert;
+    }
+
+    /// Creates a warning about an action that loses something. Cancel is the default button.
+    ///
+    /// @param owner   the owner window of the alert
+    /// @param message the content message
+    /// @param proceed the text of the button that performs the action; it has the button data
+    ///                [ButtonData#OK_DONE]
+    /// @return the created Alert instance
+    public static Alert warning(final Window owner, final String message, final String proceed) {
+        final var alert = new Alert(AlertType.WARNING);
+        alert.initOwner(owner);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        AppIcons.apply(alert);
+        final var proceedType = new ButtonType(proceed, ButtonData.OK_DONE);
+        alert.getButtonTypes().setAll(proceedType, ButtonType.CANCEL);
+        ((Button) alert.getDialogPane().lookupButton(proceedType)).setDefaultButton(false);
+        ((Button) alert.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
         return alert;
     }
 

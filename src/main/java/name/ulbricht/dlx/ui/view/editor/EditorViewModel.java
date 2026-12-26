@@ -5,7 +5,9 @@ import static java.util.Objects.requireNonNull;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -49,6 +51,8 @@ import name.ulbricht.dlx.ui.view.problems.SourceOrigin;
 /// the main controller can open the file on demand.
 public final class EditorViewModel implements SourceOrigin {
 
+    private static final System.Logger LOG = System.getLogger(EditorViewModel.class.getName());
+
     private static final AtomicInteger UNTITLED_COUNTER = new AtomicInteger();
 
     private final UUID programId = UUID.randomUUID();
@@ -59,6 +63,14 @@ public final class EditorViewModel implements SourceOrigin {
 
     private final StringProperty source = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper dirty = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper changedOnDisk = new ReadOnlyBooleanWrapper();
+    // The content of the file as this editor knows it, from loading or saving it. Another content on the
+    // disk comes from another program. `null` without a file or if the content cannot be read.
+    private String knownContent;
+    // The bytes of a file that cannot be read as text, if the user kept the source nevertheless
+    private byte[] keptBytes;
+    // Whether the source counts as modified only because the file is missing
+    private boolean dirtyWhileMissing;
 
     private final ObservableList<Diagnostic> modifiableDiagnostics = FXCollections.observableArrayList();
     // Source-attributed view used by SourceOrigin.diagnosticsProperty: only
@@ -266,6 +278,7 @@ public final class EditorViewModel implements SourceOrigin {
         this.setSource(example);
         this.dirty.set(false);
         this.file.set(null);
+        this.knownContent = null;
     }
 
     /// Loads the content of the specified file into the editor.
@@ -274,9 +287,129 @@ public final class EditorViewModel implements SourceOrigin {
     void loadFile(final Path fileToLoad) throws IOException {
         requireNonNull(fileToLoad);
 
-        this.setSource(SourceFile.read(fileToLoad));
+        final var content = SourceFile.read(fileToLoad);
+        this.setSource(content);
+        this.dirtyWhileMissing = false;
         this.dirty.set(false);
         this.file.set(fileToLoad);
+        this.knownContent = content;
+        this.changedOnDisk.set(false);
+    }
+
+    /// {@return a read-only property indicating whether another program changed the file
+    /// and the user has not decided yet which content to keep}
+    public ReadOnlyBooleanProperty changedOnDiskProperty() {
+        return this.changedOnDisk.getReadOnlyProperty();
+    }
+
+    /// {@return whether another program changed the file and the user has not decided
+    /// yet which content to keep}
+    public boolean isChangedOnDisk() {
+        return changedOnDiskProperty().get();
+    }
+
+    /// Looks whether another program changed or deleted the file. Without unsaved
+    /// changes, a changed file is loaded again; otherwise [#changedOnDiskProperty] asks
+    /// for a decision. The source of a deleted file exists only in this editor and
+    /// therefore counts as modified until the file exists again.
+    public void checkFile() {
+        final var current = getFile();
+        if (current == null) {
+            return;
+        }
+        if (Files.notExists(current)) {
+            this.changedOnDisk.set(false);
+            if (!isDirty()) {
+                this.dirty.set(true);
+                this.dirtyWhileMissing = true;
+            }
+            return;
+        }
+        // A file that is only out of reach, such as on a disconnected drive, is still missing
+        if (this.dirtyWhileMissing && Files.isRegularFile(current)) {
+            this.dirtyWhileMissing = false;
+            this.dirty.set(false);
+        }
+        if (detectChange() && !isDirty()) {
+            try {
+                reloadFile();
+            } catch (final IOException ex) {
+                // The user decides about a file that is not readable any more
+                LOG.log(System.Logger.Level.DEBUG, "Cannot load the changed file " + current, ex);
+            }
+        }
+    }
+
+    /// Looks whether saving to the given file would overwrite changes that another program
+    /// made to the file of this editor.
+    ///
+    /// @param fileToSave the file to save to
+    /// @return whether there are such changes
+    public boolean overwritesForeignChanges(final Path fileToSave) {
+        return isOwnFile(fileToSave) && detectChange();
+    }
+
+    /// {@return whether saving to the given file would replace the different line ends in
+    /// the file of this editor by a single kind}
+    ///
+    /// @param fileToSave the file to save to
+    public boolean unifiesLineEnds(final Path fileToSave) {
+        return isOwnFile(fileToSave) && this.knownContent != null
+                && SourceFile.hasMixedLineEnds(this.knownContent) && !SourceFile.hasMixedLineEnds(getSource());
+    }
+
+    private boolean isOwnFile(final Path other) {
+        return getFile() != null && SourceFile.canonicalPath(getFile()).equals(SourceFile.canonicalPath(other));
+    }
+
+    private boolean detectChange() {
+        final var current = getFile();
+        // What is not a file any more has no content that could get lost
+        this.changedOnDisk.set(Files.isRegularFile(current) && !isKnown(current));
+        return isChangedOnDisk();
+    }
+
+    private boolean isKnown(final Path current) {
+        if (this.knownContent != null) {
+            return this.knownContent.equals(readContent(current));
+        }
+        return this.keptBytes != null && Arrays.equals(this.keptBytes, readBytes(current));
+    }
+
+    /// {@return the bytes of a file, or `null` if it cannot be read}
+    private static byte[] readBytes(final Path fileToRead) {
+        try {
+            return Files.readAllBytes(fileToRead);
+        } catch (final IOException ex) {
+            LOG.log(System.Logger.Level.DEBUG, "Cannot read " + fileToRead, ex);
+            return null;
+        }
+    }
+
+    /// {@return the content of a file, or `null` if it cannot be read}
+    private static String readContent(final Path fileToRead) {
+        try {
+            return SourceFile.read(fileToRead);
+        } catch (final IOException ex) {
+            LOG.log(System.Logger.Level.DEBUG, "Cannot read " + fileToRead, ex);
+            return null;
+        }
+    }
+
+    /// Discards the source of this editor and loads the file again.
+    ///
+    /// @throws IOException if an I/O error occurs; the editor keeps its source then
+    void reloadFile() throws IOException {
+        loadFile(getFile());
+    }
+
+    /// Keeps the source of this editor although the file was changed. Saving overwrites
+    /// the file with it.
+    void keepSource() {
+        this.knownContent = readContent(getFile());
+        this.keptBytes = this.knownContent == null ? readBytes(getFile()) : null;
+        this.changedOnDisk.set(false);
+        markDirty();
     }
 
     /// Saves the current source code to the specified file. After saving, the dirty
@@ -287,9 +420,13 @@ public final class EditorViewModel implements SourceOrigin {
     public void saveFile(final Path fileToSave) throws IOException {
         requireNonNull(fileToSave);
 
-        SourceFile.write(fileToSave, getSource());
+        final var content = getSource();
+        SourceFile.write(fileToSave, content);
+        this.dirtyWhileMissing = false;
         this.dirty.set(false);
         this.file.set(fileToSave);
+        this.knownContent = content;
+        this.changedOnDisk.set(false);
     }
 
     /// Compiles the current source code. Included files are read again, as
@@ -341,6 +478,7 @@ public final class EditorViewModel implements SourceOrigin {
 
     /// Marks the editor content as modified.
     void markDirty() {
+        this.dirtyWhileMissing = false;
         this.dirty.set(true);
     }
 }

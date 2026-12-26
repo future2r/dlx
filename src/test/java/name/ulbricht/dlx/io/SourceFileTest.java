@@ -2,6 +2,7 @@ package name.ulbricht.dlx.io;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -75,6 +76,17 @@ final class SourceFileTest {
             assertEquals(Set.of(file), files());
         } finally {
             assertTrue(file.toFile().setWritable(true));
+        }
+    }
+
+    @Test
+    @DisplayName("mixed line ends are recognized")
+    void mixedLineEnds() {
+        for (final var content : new String[] { "", "a", "a\nb\n", "a\r\nb\r\n", "a\rb\r" }) {
+            assertFalse(SourceFile.hasMixedLineEnds(content));
+        }
+        for (final var content : new String[] { "a\nb\r\n", "a\rb\n", "a\r\nb\r" }) {
+            assertTrue(SourceFile.hasMixedLineEnds(content));
         }
     }
 

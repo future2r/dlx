@@ -2,6 +2,8 @@ package name.ulbricht.dlx.ui.view.editor;
 
 import static java.util.Objects.requireNonNull;
 
+import java.io.IOException;
+
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -15,6 +17,8 @@ import jfx.incubator.scene.control.richtext.LineEnding;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
+import name.ulbricht.dlx.ui.i18n.Messages;
+import name.ulbricht.dlx.ui.scene.control.Alerts;
 import name.ulbricht.dlx.util.TextPosition;
 
 /// Controller for the editor view.
@@ -25,6 +29,9 @@ public final class EditorController {
 
     @FXML
     private EditorViewModel viewModel;
+
+    @FXML
+    private Parent changedBar;
 
     @FXML
     private CodeArea sourceCodeArea;
@@ -60,8 +67,29 @@ public final class EditorController {
                 this.sourceCodeArea::hasNonEmptySelection,
                 this.sourceCodeArea.selectionProperty()));
 
+        // The bar asks what to keep after another program changed the file
+        this.changedBar.visibleProperty().bind(this.viewModel.changedOnDiskProperty());
+        this.changedBar.managedProperty().bind(this.changedBar.visibleProperty());
+
         // React on changes of the view model
         this.sourceSubscription = this.viewModel.sourceProperty().subscribe(this::viewModelSourceChanged);
+    }
+
+    @FXML
+    private void handleReload() {
+        try {
+            this.viewModel.reloadFile();
+            this.sourceCodeArea.requestFocus();
+        } catch (final IOException ex) {
+            Alerts.error(this.editorRoot.getScene().getWindow(),
+                    Messages.getString("main.open.error").formatted(ex.getMessage())).showAndWait();
+        }
+    }
+
+    @FXML
+    private void handleKeep() {
+        this.viewModel.keepSource();
+        this.sourceCodeArea.requestFocus();
     }
 
     /// {@return the view model of this controller}
@@ -130,11 +158,15 @@ public final class EditorController {
     void showEditPosition(final TextPosition position) {
         requireNonNull(position);
 
+        this.sourceCodeArea.requestFocus();
+        moveCaret(position);
+    }
+
+    private void moveCaret(final TextPosition position) {
         // The text may have been changed since the position was determined
         final var line = Math.min(position.line(), this.sourceCodeArea.getParagraphCount() - 1);
         final var column = Math.min(position.column(), this.sourceCodeArea.getPlainText(line).length());
 
-        this.sourceCodeArea.requestFocus();
         this.sourceCodeArea.select(TextPos.ofLeading(line, column));
     }
 
@@ -153,15 +185,18 @@ public final class EditorController {
     }
 
     /// Updates the code area when the view model's source code changes. The new
-    /// text is not part of the undo history, and its line separator is kept when the text is edited.
+    /// text is not part of the undo history, its line separator is kept when the text is edited, and
+    /// the caret stays in its line.
     private void viewModelSourceChanged() {
         if (!this.updatingFromView) {
             this.updatingFromModel = true;
             try {
                 final var source = this.viewModel.getSource();
+                final var position = getEditPosition();
                 this.codeModel.setUndoRedoEnabled(false);
                 this.sourceCodeArea.setText(source);
                 this.sourceCodeArea.setLineEnding(lineEndingOf(source));
+                moveCaret(position);
             } finally {
                 this.codeModel.setUndoRedoEnabled(true);
                 this.updatingFromModel = false;

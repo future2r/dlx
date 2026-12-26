@@ -27,6 +27,7 @@ import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
+import javafx.scene.control.ButtonBar.ButtonData;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
@@ -107,6 +108,7 @@ public final class MainController {
 
     private Window window;
     private Subscription colorSchemeSubscription = Subscription.EMPTY;
+    private Subscription focusSubscription = Subscription.EMPTY;
 
     private final ReadOnlyBooleanWrapper canSave = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canSaveAs = new ReadOnlyBooleanWrapper();
@@ -291,6 +293,13 @@ public final class MainController {
         this.colorSchemeSubscription = this.window.getScene().getPreferences().colorSchemeProperty()
                 .subscribe(this::colorSchemeChanged);
 
+        // Other programs change files while they are in use, not this window
+        this.focusSubscription = this.window.focusedProperty().subscribe(focused -> {
+            if (focused.booleanValue()) {
+                checkFiles();
+            }
+        });
+
         // Open a new editor and focus it
         Platform.runLater(() -> {
             openNewEditor();
@@ -308,6 +317,11 @@ public final class MainController {
         getAllEditorViews().forEach(EditorView::refreshSyntaxHighlighting);
     }
 
+    /// Looks whether other programs changed the files of the open editors.
+    void checkFiles() {
+        getAllEditorViews().forEach(editorView -> editorView.getViewModel().checkFile());
+    }
+
     /// Handles the window close request event.
     ///
     /// @param event the window event
@@ -319,6 +333,7 @@ public final class MainController {
 
     void windowHiding(final WindowEvent event) {
         this.colorSchemeSubscription.unsubscribe();
+        this.focusSubscription.unsubscribe();
         if (event.getSource() instanceof final Stage stage) {
             this.userPreferences.putStageState(MainView.STAGE_ID, Stages.getStageState(stage));
         }
@@ -1010,13 +1025,25 @@ public final class MainController {
     }
 
     private boolean saveEditorToFile(final EditorView editor, final Path file) {
+        final var editorViewModel = editor.getViewModel();
+        if (editorViewModel.overwritesForeignChanges(file) && !confirmSave("main.save.changedOnDisk", editor)
+                || editorViewModel.unifiesLineEnds(file) && !confirmSave("main.save.mixedLineEnds", editor)) {
+            return false;
+        }
         try {
-            editor.getViewModel().saveFile(file);
+            editorViewModel.saveFile(file);
             return true;
         } catch (final IOException ex) {
             Alerts.error(this.window, Messages.getString("main.save.error").formatted(ex.getMessage())).showAndWait();
             return false;
         }
+    }
+
+    /// Asks whether to save an editor although something in its file gets lost.
+    private boolean confirmSave(final String key, final EditorView editor) {
+        final var message = Messages.getString(key).formatted(editor.getName());
+        return Alerts.warning(this.window, message, Messages.getString("main.save.anyway")).showAndWait()
+                .filter(button -> button.getButtonData() == ButtonData.OK_DONE).isPresent();
     }
 
     private Optional<Path> chooseOpenFile() {

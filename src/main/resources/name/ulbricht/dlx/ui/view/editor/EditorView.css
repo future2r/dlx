@@ -4,6 +4,15 @@
     -fx-highlight-current-paragraph: true;
 }
 
+#changedBar {
+    -fx-alignment: center-left;
+    -fx-border-color: transparent transparent -dlx-orange transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-hgap: 0.5em;
+    -fx-padding: 0.5em;
+    -fx-vgap: 0.5em;
+}
+
 .code-default {
     -fx-fill: -dlx-code-default;
 }
