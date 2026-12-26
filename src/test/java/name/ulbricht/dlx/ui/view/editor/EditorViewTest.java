@@ -7,11 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.text.Text;
 import jfx.incubator.scene.control.richtext.CodeArea;
 import jfx.incubator.scene.control.richtext.TextPos;
@@ -84,6 +88,28 @@ final class EditorViewTest {
         assertEquals(List.of(), underlined(view));
         FxToolkit.run(() -> assertFalse(view.getViewModel().compile()));
         assertEquals(List.of("j nowhere"), underlined(view));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "Shortcut+D", "Alt+Up", "Alt+Down" })
+    @DisplayName("the code area leaves the keys of the line commands to the menu")
+    void lineKeys(final String keys, @TempDir final Path dir) throws Exception {
+        final var view = load(dir, "nop\ntrap 0\n");
+        FxToolkit.run(() -> {
+            new Scene(view.getRoot()).getRoot().applyCss();
+            codeArea(view).select(TextPos.ofLeading(1, 2));
+            final var combination = KeyCombination.valueOf(keys);
+            final var shortcut = keys.startsWith("Shortcut");
+            final var code = KeyCode.valueOf(keys.substring(keys.indexOf('+') + 1).toUpperCase(Locale.ROOT));
+            final var mac = System.getProperty("os.name").startsWith("Mac");
+            final var event = new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, shortcut && !mac, !shortcut,
+                    shortcut && mac);
+            assertTrue(combination.match(event));
+            codeArea(view).fireEvent(event);
+
+            assertEquals("nop\ntrap 0\n", view.getViewModel().getSource());
+            assertEquals(new TextPosition(1, 2), view.getEditPosition());
+        });
     }
 
     @Test

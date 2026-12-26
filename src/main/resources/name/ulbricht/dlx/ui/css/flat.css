@@ -64,6 +64,12 @@
     -fx-border-color: -fx-focus-color;
 }
 
+/* Questions of dialogs */
+.dialog-pane:header > .header-panel {
+    -fx-background-color: -fx-box-border, -fx-background;
+    -fx-background-insets: 0, 0 0 1 0;
+}
+
 /* Scroll bars: a slim thumb without arrows and track */
 .scroll-bar,
 .scroll-bar:horizontal,

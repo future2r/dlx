@@ -18,9 +18,11 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.util.Subscription;
+import jfx.incubator.scene.control.input.KeyBinding;
 import jfx.incubator.scene.control.richtext.CodeArea;
 import jfx.incubator.scene.control.richtext.LineEnding;
 import jfx.incubator.scene.control.richtext.TextPos;
@@ -97,6 +99,12 @@ public final class EditorController {
     private void initialize() {
         // Apply the syntax model to the code area
         this.sourceCodeArea.setModel(this.codeModel);
+
+        // The menu uses these keys, with which the code area deletes a line or, on macOS, moves the caret
+        final var keys = this.sourceCodeArea.getInputMap();
+        keys.disableKeyBinding(KeyBinding.shortcut(KeyCode.D));
+        keys.disableKeyBinding(KeyBinding.alt(KeyCode.UP));
+        keys.disableKeyBinding(KeyBinding.alt(KeyCode.DOWN));
 
         // Bind the current text position to the caret position of the code area
         this.editPosition.bind(
