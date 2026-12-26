@@ -25,8 +25,11 @@ public interface FolderActions {
     /// @throws IOException if the target exists already or an I/O error occurs
     void rename(Path source, Path target) throws IOException;
 
-    /// {@return whether [#delete] moves files and folders to the trash instead of deleting them permanently}
-    boolean hasTrash();
+    /// Tells whether [#delete] moves a file or folder to the trash instead of deleting it permanently.
+    ///
+    /// @param path the path of the file or folder
+    /// @return whether the user can restore it
+    boolean movesToTrash(Path path);
 
     /// Deletes a file or an empty folder.
     ///

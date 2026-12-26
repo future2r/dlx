@@ -206,9 +206,12 @@ public final class FolderController {
     @FXML
     private void handleDelete() {
         getChangeableItem().ifPresent(item -> {
-            final var key = this.actions.hasTrash() ? "folder.delete.trash" : "folder.delete.confirm";
-            final var message = Messages.getString(key).formatted(item.getName());
-            Alerts.warning(getWindow(), message, Messages.getString("folder.delete.proceed")).showAndWait()
+            final var key = this.actions.movesToTrash(item.getValue()) ? "folder.delete.trash"
+                    : "folder.delete.permanent";
+            final var alert = Alerts.warning(getWindow(), Messages.getString(key + ".text"),
+                    Messages.getString(key + ".proceed"));
+            alert.setHeaderText(Messages.getString(key + ".question").formatted(item.getName()));
+            alert.showAndWait()
                     .filter(button -> button.getButtonData() == ButtonData.OK_DONE)
                     .ifPresent(_ -> change(null, () -> this.actions.delete(item.getValue())));
         });

@@ -253,8 +253,8 @@ final class EditorTabs implements FolderActions {
     }
 
     @Override
-    public boolean hasTrash() {
-        return Trash.isAvailable();
+    public boolean movesToTrash(final Path path) {
+        return Trash.accepts(path);
     }
 
     @Override
@@ -595,16 +595,15 @@ final class EditorTabs implements FolderActions {
             return checked || confirmWarning("main.close.unchecked", "main.close.anyway", editor);
         }
 
-        final var message = Messages.getString("main.save.confirm").formatted(editor.getName());
-
-        final var result = Alerts.confirmation(this.window.get(), message).showAndWait().orElse(ButtonType.CANCEL);
-        if (result == ButtonType.CANCEL) {
-            return false;
-        }
-        if (result == ButtonType.NO) {
-            return true;
-        }
-        return save(editor);
+        final var question = Messages.getString("main.save.confirm").formatted(editor.getName());
+        final var answer = Alerts.question(this.window.get(), question, Messages.getString("main.save.confirm.text"),
+                Messages.getString("main.save.confirm.save"), Messages.getString("main.save.confirm.discard"))
+                .showAndWait().orElse(ButtonType.CANCEL);
+        return switch (answer.getButtonData()) {
+            case YES -> save(editor);
+            case NO -> true;
+            default -> false;
+        };
     }
 
     /// Saves the editor. If the editor has no file yet, prompts for a file name.

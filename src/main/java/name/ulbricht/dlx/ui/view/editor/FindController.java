@@ -24,7 +24,7 @@ public final class FindController {
 
     // Text fields and the code area delete a character with these keys before the menu gets them
     private static final KeyCombination REPLACE_KEYS = new KeyCodeCombination(KeyCode.H,
-            KeyCombination.CONTROL_DOWN);
+            KeyCombination.SHORTCUT_DOWN);
 
     @FXML
     private Parent findRoot;

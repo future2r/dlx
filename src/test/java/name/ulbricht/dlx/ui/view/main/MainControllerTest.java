@@ -1058,6 +1058,20 @@ final class MainControllerTest {
     }
 
     @Test
+    @DisplayName("the window closes without saving if the changes are discarded")
+    void discardChangeOnExit() throws Exception {
+        final var window = open("main.s", ".text\n");
+        edit(window);
+
+        FxToolkit.run(() -> {
+            answerDialog(ButtonBar.ButtonData.NO);
+            assertFalse(closeRequest(window).isConsumed());
+        });
+
+        assertEquals(".text\n", Files.readString(this.dir.resolve("main.s")));
+    }
+
+    @Test
     @DisplayName("a program that cannot be saved stays open and changed")
     void saveFails() throws Exception {
         final var window = open("main.s", ".text\n");

@@ -52,32 +52,32 @@
 
         <!-- file menu -->
         <Menu text="%main.menu.file.text">
-            <MenuItem text="%main.menu.file.new.text" accelerator="Ctrl+N" onAction="#handleNew">
+            <MenuItem text="%main.menu.file.new.text" accelerator="Shortcut+N" onAction="#handleNew">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/document_16_regular.fxml"/>
                 </graphic>
             </MenuItem>
-            <MenuItem text="%main.menu.file.open.text" accelerator="Ctrl+O" onAction="#handleOpen">
+            <MenuItem text="%main.menu.file.open.text" accelerator="Shortcut+O" onAction="#handleOpen">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/folder_open_16_regular.fxml" styleClass="fluent-icon-orange"/>
                 </graphic>
             </MenuItem>
-            <MenuItem text="%main.menu.file.openFolder.text" accelerator="Ctrl+Shift+O" onAction="#handleOpenFolder"/>
-            <MenuItem text="%main.menu.file.quickOpen.text" accelerator="Ctrl+P" onAction="#handleQuickOpen"/>
+            <MenuItem text="%main.menu.file.openFolder.text" accelerator="Shortcut+Shift+O" onAction="#handleOpenFolder"/>
+            <MenuItem text="%main.menu.file.quickOpen.text" accelerator="Shortcut+P" onAction="#handleQuickOpen"/>
             <Menu fx:id="openRecentMenu" text="%main.menu.file.openRecent.text">
                 <SeparatorMenuItem/>
                 <MenuItem text="%main.menu.file.openRecent.clear.text" onAction="#handleClearRecent"/>
             </Menu>
-            <MenuItem text="%main.menu.file.save.text" accelerator="Ctrl+S" onAction="#handleSave" disable="${!controller.canSave}">
+            <MenuItem text="%main.menu.file.save.text" accelerator="Shortcut+S" onAction="#handleSave" disable="${!controller.canSave}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/save_16_regular.fxml" styleClass="fluent-icon-blue"/>
                 </graphic>
             </MenuItem>
-            <MenuItem text="%main.menu.file.saveAs.text" accelerator="Ctrl+Shift+S" onAction="#handleSaveAs" disable="${!controller.canSaveAs}"/>
+            <MenuItem text="%main.menu.file.saveAs.text" accelerator="Shortcut+Shift+S" onAction="#handleSaveAs" disable="${!controller.canSaveAs}"/>
             <MenuItem text="%main.menu.file.compare.text" onAction="#handleCompare" disable="${!controller.canCompare}"/>
-            <MenuItem text="%main.menu.file.close.text" accelerator="Ctrl+W" onAction="#handleClose" disable="${!controller.canSaveAs}"/>
+            <MenuItem text="%main.menu.file.close.text" accelerator="Shortcut+W" onAction="#handleClose" disable="${!controller.canSaveAs}"/>
             <SeparatorMenuItem/>
-            <MenuItem text="%main.menu.file.preferences.text" onAction="#handlePreferences">
+            <MenuItem text="%main.menu.file.preferences.text" accelerator="Shortcut+Comma" onAction="#handlePreferences">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/settings_16_regular.fxml"/>
                 </graphic>
@@ -92,50 +92,50 @@
 
         <!-- edit menu -->
         <Menu text="%main.menu.edit.text">
-            <MenuItem text="%main.menu.edit.undo.text" accelerator="Ctrl+Z" onAction="#handleUndo" disable="${!controller.canUndo}">
+            <MenuItem text="%main.menu.edit.undo.text" accelerator="Shortcut+Z" onAction="#handleUndo" disable="${!controller.canUndo}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/arrow_undo_16_regular.fxml" styleClass="fluent-icon-green"/>
                 </graphic>
             </MenuItem>
-            <MenuItem text="%main.menu.edit.redo.text" accelerator="Ctrl+Y" onAction="#handleRedo" disable="${!controller.canRedo}">
+            <MenuItem text="%main.menu.edit.redo.text" accelerator="Shortcut+Y" onAction="#handleRedo" disable="${!controller.canRedo}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/arrow_redo_16_regular.fxml" styleClass="fluent-icon-green"/>
                 </graphic>
             </MenuItem>
             <SeparatorMenuItem/>
-            <MenuItem text="%main.menu.edit.cut.text" accelerator="Ctrl+X" onAction="#handleCut" disable="${!controller.canCut}">
+            <MenuItem text="%main.menu.edit.cut.text" accelerator="Shortcut+X" onAction="#handleCut" disable="${!controller.canCut}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/cut_16_regular.fxml" styleClass="fluent-icon-blue"/>
                 </graphic>
             </MenuItem>
-            <MenuItem text="%main.menu.edit.copy.text" accelerator="Ctrl+C" onAction="#handleCopy" disable="${!controller.canCopy}">
+            <MenuItem text="%main.menu.edit.copy.text" accelerator="Shortcut+C" onAction="#handleCopy" disable="${!controller.canCopy}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/copy_16_regular.fxml" styleClass="fluent-icon-blue"/>
                 </graphic>
             </MenuItem>
-            <MenuItem text="%main.menu.edit.paste.text" accelerator="Ctrl+V" onAction="#handlePaste" disable="${!controller.canPaste}">
+            <MenuItem text="%main.menu.edit.paste.text" accelerator="Shortcut+V" onAction="#handlePaste" disable="${!controller.canPaste}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/clipboard_paste_16_regular.fxml" styleClass="fluent-icon-orange"/>
                 </graphic>
             </MenuItem>
             <SeparatorMenuItem/>
-            <MenuItem text="%main.menu.edit.find.text" accelerator="Ctrl+F" onAction="#handleFind" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.find.text" accelerator="Shortcut+F" onAction="#handleFind" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.findNext.text" accelerator="F3" onAction="#handleFindNext" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.findPrevious.text" accelerator="Shift+F3" onAction="#handleFindPrevious" disable="${!controller.canFind}"/>
-            <MenuItem text="%main.menu.edit.replace.text" accelerator="Ctrl+H" onAction="#handleReplace" disable="${!controller.canFind}"/>
-            <MenuItem text="%main.menu.edit.goToLine.text" accelerator="Ctrl+G" onAction="#handleGoToLine" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.replace.text" accelerator="Shortcut+H" onAction="#handleReplace" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.goToLine.text" accelerator="Shortcut+G" onAction="#handleGoToLine" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.nextProblem.text" accelerator="F8" onAction="#handleNextProblem" disable="${!controller.canFind}"/>
             <MenuItem text="%main.menu.edit.previousProblem.text" accelerator="Shift+F8" onAction="#handlePreviousProblem" disable="${!controller.canFind}"/>
-            <MenuItem text="%main.menu.edit.findInFiles.text" accelerator="Ctrl+Shift+F" onAction="#handleFindInFiles"/>
+            <MenuItem text="%main.menu.edit.findInFiles.text" accelerator="Shortcut+Shift+F" onAction="#handleFindInFiles"/>
             <SeparatorMenuItem/>
             <Menu fx:id="linesMenu" text="%main.menu.edit.lines.text">
-                <MenuItem text="%main.menu.edit.toggleComment.text" accelerator="Ctrl+Ignore Shift+'/'" onAction="#handleToggleComment" disable="${!controller.canFind}"/>
-                <MenuItem text="%main.menu.edit.duplicateLines.text" accelerator="Ctrl+D" onAction="#handleDuplicateLines" disable="${!controller.canFind}"/>
+                <MenuItem text="%main.menu.edit.toggleComment.text" accelerator="Shortcut+Ignore Shift+'/'" onAction="#handleToggleComment" disable="${!controller.canFind}"/>
+                <MenuItem text="%main.menu.edit.duplicateLines.text" accelerator="Shortcut+D" onAction="#handleDuplicateLines" disable="${!controller.canFind}"/>
                 <MenuItem text="%main.menu.edit.moveLinesUp.text" accelerator="Alt+Up" onAction="#handleMoveLinesUp" disable="${!controller.canFind}"/>
                 <MenuItem text="%main.menu.edit.moveLinesDown.text" accelerator="Alt+Down" onAction="#handleMoveLinesDown" disable="${!controller.canFind}"/>
-                <MenuItem text="%main.menu.edit.deleteLines.text" accelerator="Ctrl+Shift+K" onAction="#handleDeleteLines" disable="${!controller.canFind}"/>
+                <MenuItem text="%main.menu.edit.deleteLines.text" accelerator="Shortcut+Shift+K" onAction="#handleDeleteLines" disable="${!controller.canFind}"/>
             </Menu>
-            <MenuItem text="%main.menu.edit.format.text" accelerator="Ctrl+Shift+I" onAction="#handleFormat" disable="${!controller.canCompile}"/>
+            <MenuItem text="%main.menu.edit.format.text" accelerator="Shift+Alt+F" onAction="#handleFormat" disable="${!controller.canCompile}"/>
         </Menu>
 
         <!-- view menu -->
@@ -152,9 +152,9 @@
             <MenuItem text="%main.menu.view.console.text" accelerator="Alt+8" onAction="#handleShowConsole"/>
             <MenuItem text="%main.menu.view.log.text" accelerator="Alt+9" onAction="#handleShowLog"/>
             <SeparatorMenuItem/>
-            <MenuItem text="%main.menu.view.increaseFontSize.text" accelerator="Ctrl+Plus" onAction="#handleIncreaseFontSize"/>
-            <MenuItem text="%main.menu.view.decreaseFontSize.text" accelerator="Ctrl+Minus" onAction="#handleDecreaseFontSize"/>
-            <MenuItem text="%main.menu.view.resetFontSize.text" accelerator="Ctrl+0" onAction="#handleResetFontSize"/>
+            <MenuItem text="%main.menu.view.increaseFontSize.text" accelerator="Shortcut+Plus" onAction="#handleIncreaseFontSize"/>
+            <MenuItem text="%main.menu.view.decreaseFontSize.text" accelerator="Shortcut+Minus" onAction="#handleDecreaseFontSize"/>
+            <MenuItem text="%main.menu.view.resetFontSize.text" accelerator="Shortcut+0" onAction="#handleResetFontSize"/>
         </Menu>
 
         <!-- build menu -->
@@ -190,7 +190,7 @@
                     <fx:include source="/name/ulbricht/dlx/ui/icon/next_16_regular.fxml" styleClass="fluent-icon-blue"/>
                 </graphic>
             </MenuItem>
-            <MenuItem text="%main.menu.run.reset.text" accelerator="Ctrl+Shift+F5" onAction="#handleReset" disable="${!controller.canReset}">
+            <MenuItem text="%main.menu.run.reset.text" accelerator="Shortcut+Shift+F5" onAction="#handleReset" disable="${!controller.canReset}">
                 <graphic>
                     <fx:include source="/name/ulbricht/dlx/ui/icon/arrow_counterclockwise_16_regular.fxml" styleClass="fluent-icon-green"/>
                 </graphic>

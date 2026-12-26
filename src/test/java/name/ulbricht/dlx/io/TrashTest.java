@@ -25,12 +25,21 @@ final class TrashTest {
         final var folder = Files.createDirectory(dir.resolve("lib"));
         final var file = Files.createFile(folder.resolve("part.s"));
 
-        assertFalse(Trash.isAvailable());
+        assertFalse(Trash.accepts(file));
         assertThrows(DirectoryNotEmptyException.class, () -> Trash.delete(folder));
         assertTrue(Files.exists(file));
         Trash.delete(file);
         Trash.delete(folder);
         assertFalse(Files.exists(folder));
         assertThrows(NoSuchFileException.class, () -> Trash.delete(file));
+    }
+
+    @Test
+    @DisplayName("a drive without the folder of the recycle bin has none")
+    void recycleBin(@TempDir final Path dir) throws IOException {
+        assertFalse(Trash.hasRecycleBin(dir));
+
+        Files.createDirectory(dir.resolve("$Recycle.Bin"));
+        assertTrue(Trash.hasRecycleBin(dir));
     }
 }

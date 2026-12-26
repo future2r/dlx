@@ -41,18 +41,23 @@ public final class Alerts {
         return alert;
     }
 
-    /// Creates a confirmation alert with Yes, No, and Cancel buttons.
+    /// Creates a question that is answered with one of two actions or Cancel.
     ///
-    /// @param owner   the owner window of the alert
-    /// @param message the content message
+    /// @param owner    the owner window of the alert
+    /// @param question the question
+    /// @param message  what the answer means
+    /// @param yes      the text of the default button; it has the button data [ButtonData#YES]
+    /// @param no       the text of the other button; it has the button data [ButtonData#NO]
     /// @return the created Alert instance
-    public static Alert confirmation(final Window owner, final String message) {
-        final var alert = new Alert(AlertType.CONFIRMATION);
+    public static Alert question(final Window owner, final String question, final String message, final String yes,
+            final String no) {
+        final var alert = new Alert(AlertType.WARNING);
         alert.initOwner(owner);
-        alert.setHeaderText(null);
+        alert.setHeaderText(question);
         alert.setContentText(message);
         AppIcons.apply(alert);
-        alert.getButtonTypes().setAll(ButtonType.YES, ButtonType.NO, ButtonType.CANCEL);
+        alert.getButtonTypes().setAll(new ButtonType(yes, ButtonData.YES), new ButtonType(no, ButtonData.NO),
+                ButtonType.CANCEL);
         return alert;
     }
 

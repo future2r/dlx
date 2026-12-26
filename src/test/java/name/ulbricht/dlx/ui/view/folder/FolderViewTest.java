@@ -78,7 +78,7 @@ final class FolderViewTest {
         }
 
         @Override
-        public boolean hasTrash() {
+        public boolean movesToTrash(final Path path) {
             return false;
         }
 
