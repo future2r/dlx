@@ -106,6 +106,7 @@ public final class MainController {
     private final ReadOnlyBooleanWrapper canCut = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canCopy = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canPaste = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper canFind = new ReadOnlyBooleanWrapper();
 
     private final ReadOnlyBooleanWrapper canCompile = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canLoad = new ReadOnlyBooleanWrapper();
@@ -386,6 +387,16 @@ public final class MainController {
         return this.canPaste.get();
     }
 
+    /// {@return a read-only property indicating whether find and replace are available}
+    public ReadOnlyBooleanProperty canFindProperty() {
+        return this.canFind.getReadOnlyProperty();
+    }
+
+    /// {@return whether find and replace are available}
+    public boolean isCanFind() {
+        return this.canFind.get();
+    }
+
     /// {@return a read-only property indicating whether compile is available}
     public ReadOnlyBooleanProperty canCompileProperty() {
         return this.canCompile.getReadOnlyProperty();
@@ -536,6 +547,26 @@ public final class MainController {
     @FXML
     private void handlePaste() {
         this.editorTabs.getActiveEditor().ifPresent(EditorView::paste);
+    }
+
+    @FXML
+    private void handleFind() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::find);
+    }
+
+    @FXML
+    private void handleFindNext() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::findNext);
+    }
+
+    @FXML
+    private void handleFindPrevious() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::findPrevious);
+    }
+
+    @FXML
+    private void handleReplace() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::replace);
     }
 
     @FXML
@@ -770,6 +801,7 @@ public final class MainController {
         this.canCopy.unbind();
         this.canCopy.set(false);
         this.canPaste.set(newEditorView != null);
+        this.canFind.set(newEditorView != null);
 
         if (newEditorView != null) {
             this.canUndo.bind(newEditorView.undoableProperty());

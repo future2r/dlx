@@ -162,6 +162,26 @@ public final class EditorView implements View<Parent, EditorViewModel> {
         this.controller.paste();
     }
 
+    /// Shows the bar that finds text. Text selected in a single line becomes the text to find.
+    public void find() {
+        this.controller.getFindView().show(false);
+    }
+
+    /// Shows the bar that finds and replaces text. Text selected in a single line becomes the text to find.
+    public void replace() {
+        this.controller.getFindView().show(true);
+    }
+
+    /// Selects the next match of the text to find, after the last one the first.
+    public void findNext() {
+        this.controller.getFindView().findNext();
+    }
+
+    /// Selects the previous match of the text to find, before the first one the last.
+    public void findPrevious() {
+        this.controller.getFindView().findPrevious();
+    }
+
     /// Requests keyboard focus for the editor.
     public void requestFocus() {
         this.controller.requestFocus();

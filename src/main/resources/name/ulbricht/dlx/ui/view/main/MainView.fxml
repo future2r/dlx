@@ -114,6 +114,11 @@
                     <fx:include source="/name/ulbricht/dlx/ui/icon/clipboard_paste_16_regular.fxml" styleClass="fluent-icon-orange"/>
                 </graphic>
             </MenuItem>
+            <SeparatorMenuItem/>
+            <MenuItem text="%main.menu.edit.find.text" accelerator="Ctrl+F" onAction="#handleFind" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.findNext.text" accelerator="F3" onAction="#handleFindNext" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.findPrevious.text" accelerator="Shift+F3" onAction="#handleFindPrevious" disable="${!controller.canFind}"/>
+            <MenuItem text="%main.menu.edit.replace.text" accelerator="Ctrl+H" onAction="#handleReplace" disable="${!controller.canFind}"/>
         </Menu>
 
         <!-- view menu -->

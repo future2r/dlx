@@ -11,6 +11,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
+import javafx.scene.layout.VBox;
 import javafx.util.Subscription;
 import jfx.incubator.scene.control.richtext.CodeArea;
 import jfx.incubator.scene.control.richtext.LineEnding;
@@ -31,7 +32,12 @@ public final class EditorController {
     private EditorViewModel viewModel;
 
     @FXML
+    private VBox barsBox;
+
+    @FXML
     private Parent changedBar;
+
+    private FindView findView;
 
     @FXML
     private CodeArea sourceCodeArea;
@@ -71,6 +77,9 @@ public final class EditorController {
         this.changedBar.visibleProperty().bind(this.viewModel.changedOnDiskProperty());
         this.changedBar.managedProperty().bind(this.changedBar.visibleProperty());
 
+        this.findView = FindView.load(this.sourceCodeArea, this.viewModel.sourceProperty());
+        this.barsBox.getChildren().add(this.findView.getRoot());
+
         // React on changes of the view model
         this.sourceSubscription = this.viewModel.sourceProperty().subscribe(this::viewModelSourceChanged);
     }
@@ -103,6 +112,7 @@ public final class EditorController {
     }
 
     void dispose() {
+        this.findView.dispose();
         this.sourceSubscription.unsubscribe();
         this.editPosition.unbind();
         this.hasSelection.unbind();
@@ -153,6 +163,10 @@ public final class EditorController {
 
     void paste() {
         this.sourceCodeArea.paste();
+    }
+
+    FindView getFindView() {
+        return this.findView;
     }
 
     void showEditPosition(final TextPosition position) {

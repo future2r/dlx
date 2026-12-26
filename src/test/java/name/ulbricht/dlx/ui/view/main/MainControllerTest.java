@@ -692,6 +692,25 @@ final class MainControllerTest {
     }
 
     @Test
+    @DisplayName("the menu opens the find bar of the active editor and is disabled without one")
+    void find() throws Exception {
+        final var window = open("main.s", ".text\n");
+        window.fire("main.menu.edit.replace.text");
+        assertTrue(FxToolkit.call(() -> Boolean.valueOf(
+                editor(window).getRoot().lookup("#replaceRow").isVisible())).booleanValue());
+        window.fire("main.menu.edit.find.text");
+        assertFalse(FxToolkit.call(() -> Boolean.valueOf(
+                editor(window).getRoot().lookup("#replaceRow").isVisible())).booleanValue());
+
+        FxToolkit.run(() -> {
+            final var tab = window.tabs().filter(t -> t.getUserData() instanceof EditorView).findFirst().orElseThrow();
+            tab.getTabPane().getTabs().remove(tab);
+        });
+        assertFalse(window.isEnabled("main.menu.edit.find.text"));
+        assertFalse(window.isEnabled("main.menu.edit.findNext.text"));
+    }
+
+    @Test
     @DisplayName("the window follows a change of the color scheme until it is hidden")
     void colorScheme() throws Exception {
         final var window = open("main.s", ".text\n");

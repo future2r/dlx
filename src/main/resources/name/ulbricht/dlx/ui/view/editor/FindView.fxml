@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.net.URL?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
+    fx:id="findRoot" visible="false" fx:controller="name.ulbricht.dlx.ui.view.editor.FindController">
+
+    <stylesheets>
+        <URL value="@FindView.css"/>
+    </stylesheets>
+
+    <HBox styleClass="find-row">
+        <TextField fx:id="queryField" HBox.hgrow="ALWAYS" minWidth="40" maxWidth="300" promptText="%find.query.prompt" accessibleText="%find.query.prompt" onAction="#handleNext"/>
+        <ToggleButton fx:id="matchCaseToggleButton" minWidth="-Infinity" text="Aa" accessibleText="%find.matchCase.tooltip">
+            <tooltip>
+                <Tooltip text="%find.matchCase.tooltip"/>
+            </tooltip>
+        </ToggleButton>
+        <ToggleButton fx:id="wholeWordToggleButton" minWidth="-Infinity" text="ab" accessibleText="%find.wholeWord.tooltip">
+            <tooltip>
+                <Tooltip text="%find.wholeWord.tooltip"/>
+            </tooltip>
+        </ToggleButton>
+        <Button fx:id="previousButton" minWidth="-Infinity" accessibleText="%find.previous.tooltip" onAction="#handlePrevious">
+            <graphic>
+                <fx:include source="/name/ulbricht/dlx/ui/icon/arrow_down_16_regular.fxml" rotate="180"/>
+            </graphic>
+            <tooltip>
+                <Tooltip text="%find.previous.tooltip"/>
+            </tooltip>
+        </Button>
+        <Button fx:id="nextButton" minWidth="-Infinity" accessibleText="%find.next.tooltip" onAction="#handleNext">
+            <graphic>
+                <fx:include source="/name/ulbricht/dlx/ui/icon/arrow_down_16_regular.fxml"/>
+            </graphic>
+            <tooltip>
+                <Tooltip text="%find.next.tooltip"/>
+            </tooltip>
+        </Button>
+        <Button minWidth="-Infinity" accessibleText="%find.close.tooltip" onAction="#handleClose">
+            <graphic>
+                <fx:include source="/name/ulbricht/dlx/ui/icon/dismiss_16_regular.fxml"/>
+            </graphic>
+            <tooltip>
+                <Tooltip text="%find.close.tooltip"/>
+            </tooltip>
+        </Button>
+        <Label fx:id="statusLabel" minWidth="-Infinity"/>
+    </HBox>
+
+    <HBox fx:id="replaceRow" styleClass="find-row" visible="false">
+        <TextField fx:id="replacementField" HBox.hgrow="ALWAYS" minWidth="40" maxWidth="300" promptText="%find.replacement.prompt" accessibleText="%find.replacement.prompt" onAction="#handleReplace"/>
+        <Button fx:id="replaceButton" minWidth="-Infinity" text="%find.replace.text" onAction="#handleReplace"/>
+        <Button fx:id="replaceAllButton" minWidth="-Infinity" text="%find.replaceAll.text" onAction="#handleReplaceAll"/>
+    </HBox>
+
+</VBox>

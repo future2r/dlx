@@ -5,6 +5,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.VBox?>
 <?import jfx.incubator.scene.control.richtext.CodeArea?>
 <?import name.ulbricht.dlx.ui.view.editor.EditorViewModel?>
 
@@ -24,11 +25,13 @@
     </center>
 
     <top>
-        <FlowPane fx:id="changedBar">
-            <Label text="%editor.changed.text"/>
-            <Button text="%editor.changed.reload.text" onAction="#handleReload"/>
-            <Button text="%editor.changed.keep.text" onAction="#handleKeep"/>
-        </FlowPane>
+        <VBox fx:id="barsBox">
+            <FlowPane fx:id="changedBar">
+                <Label text="%editor.changed.text"/>
+                <Button text="%editor.changed.reload.text" onAction="#handleReload"/>
+                <Button text="%editor.changed.keep.text" onAction="#handleKeep"/>
+            </FlowPane>
+        </VBox>
     </top>
 
 </BorderPane>

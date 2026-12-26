@@ -1,0 +1,14 @@
+.find-row {
+    -fx-alignment: center-left;
+    -fx-padding: 0.25em;
+    -fx-spacing: 0.25em;
+}
+
+.find-row .button,
+.find-row .toggle-button {
+    -fx-padding: 0.25em 0.4em;
+}
+
+#wholeWordToggleButton .text {
+    -fx-underline: true;
+}
