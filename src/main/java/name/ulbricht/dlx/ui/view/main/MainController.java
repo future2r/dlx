@@ -8,11 +8,13 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.css.PseudoClass;
 import javafx.event.ActionEvent;
@@ -28,6 +30,7 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.StackPane;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -38,6 +41,7 @@ import jfx.incubator.scene.control.richtext.CodeArea;
 import name.ulbricht.dlx.asm.compiler.CompiledProgram;
 import name.ulbricht.dlx.config.EditorFont;
 import name.ulbricht.dlx.config.UserPreferences;
+import name.ulbricht.dlx.io.ExampleFiles;
 import name.ulbricht.dlx.ui.DlxApp;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.Theme;
@@ -62,6 +66,7 @@ import name.ulbricht.dlx.ui.view.quickopen.QuickOpenView;
 import name.ulbricht.dlx.ui.view.reference.ReferenceView;
 import name.ulbricht.dlx.ui.view.registers.RegistersView;
 import name.ulbricht.dlx.ui.view.search.SearchView;
+import name.ulbricht.dlx.ui.view.start.StartView;
 import name.ulbricht.dlx.util.TextPosition;
 
 /// Controller for the main application view.
@@ -93,6 +98,8 @@ public final class MainController {
 
     @FXML
     private TabPane primarySideBarTabPane;
+    @FXML
+    private StackPane editorsPane;
     @FXML
     private TabPane editorsTabPane;
     @FXML
@@ -145,6 +152,9 @@ public final class MainController {
     private final ProblemsViewModel problems = new ProblemsViewModel();
     private EditorTabs editorTabs;
     private EditorSession editorSession;
+    // The start page must not appear before the files of the last session
+    private final BooleanProperty sessionRestored = new SimpleBooleanProperty();
+    private StartView startView;
 
     /// Creates a new main controller instance.
     public MainController() {
@@ -171,6 +181,7 @@ public final class MainController {
         this.folder.set(this.userPreferences.getFolder().orElse(null));
         this.folder.subscribe(this.editorTabs::setBaseFolder);
 
+        configureStartView();
         observePreferences();
         updateOpenRecentMenu();
 
@@ -260,8 +271,36 @@ public final class MainController {
                 (final EditorFont font) -> Platform.runLater(() -> this.editorTabs.setFont(font)));
     }
 
+    private void configureStartView() {
+        this.startView = StartView.load();
+        this.startView.getViewModel().setExamples(ExampleFiles.find());
+        this.startView.setOnNew(() -> {
+            handleNew();
+            focusEditor();
+        });
+        this.startView.setOnOpen(() -> {
+            handleOpen();
+            focusEditor();
+        });
+        this.startView.setOnOpenFolder(this::handleOpenFolder);
+        this.startView.setOnOpenFile(file -> {
+            this.editorTabs.open(file);
+            focusEditor();
+        });
+
+        final var root = this.startView.getRoot();
+        root.visibleProperty().bind(this.editorTabs.activeEditorProperty().isNull().and(this.sessionRestored));
+        this.editorsPane.getChildren().add(root);
+    }
+
+    private void focusEditor() {
+        // The editor of a new tab cannot get the focus yet
+        Platform.runLater(() -> this.editorTabs.getActiveEditor().ifPresent(EditorView::requestFocus));
+    }
+
     private void updateOpenRecentMenu() {
         final var files = this.userPreferences.getRecentFiles();
+        this.startView.getViewModel().setRecentFiles(files);
         this.openRecentMenu.setDisable(files.isEmpty());
         // Remove all items that have a Path object as user data
         this.openRecentMenu.getItems().removeIf(item -> item.getUserData() instanceof Path);
@@ -358,11 +397,9 @@ public final class MainController {
             }
         });
 
-        // Open the files of the last session, or else a new editor, and focus it
+        // Open the files of the last session and focus an editor
         Platform.runLater(() -> this.editorSession.restore(this.userPreferences.getSession(), () -> {
-            if (this.editorTabs.getEditors().isEmpty()) {
-                this.editorTabs.openNew();
-            }
+            this.sessionRestored.set(true);
             this.editorTabs.getActiveEditor().ifPresent(EditorView::requestFocus);
         }));
     }

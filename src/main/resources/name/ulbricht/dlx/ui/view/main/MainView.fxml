@@ -359,7 +359,9 @@
                 <TabPane fx:id="primarySideBarTabPane" minWidth="200" SplitPane.resizableWithParent="false"/>
 
                 <!-- Center editor area, used for source editors. -->
-                <TabPane fx:id="editorsTabPane" minWidth="200"/>
+                <StackPane fx:id="editorsPane" minWidth="200">
+                    <TabPane fx:id="editorsTabPane"/>
+                </StackPane>
 
                 <!-- Right panel, used for processor view parts. -->
                 <TabPane fx:id="secondarySideBarTabPane" minWidth="200" SplitPane.resizableWithParent="false"/>

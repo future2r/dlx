@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.net.URL?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.VBox?>
+<?import name.ulbricht.dlx.ui.view.start.StartViewModel?>
+
+<ScrollPane xmlns="http://javafx.com/javafx/27" xmlns:fx="http://javafx.com/fxml/1"
+    fx:id="startRoot" fx:controller="name.ulbricht.dlx.ui.view.start.StartController" fitToWidth="true">
+
+    <stylesheets>
+        <URL value="@StartView.css"/>
+    </stylesheets>
+
+    <fx:define>
+        <StartViewModel fx:id="viewModel"/>
+    </fx:define>
+
+    <VBox styleClass="start-content">
+
+        <ImageView fx:id="iconView"/>
+        <Label text="%main.title" styleClass="start-title"/>
+
+        <VBox>
+            <Hyperlink text="%start.new.text" onAction="#handleNew"/>
+            <Hyperlink text="%start.open.text" onAction="#handleOpen"/>
+            <Hyperlink text="%start.openFolder.text" onAction="#handleOpenFolder"/>
+        </VBox>
+
+        <FlowPane styleClass="start-files">
+            <VBox fx:id="recentFilesPane">
+                <Label text="%start.recentFiles.text" styleClass="start-heading"/>
+                <VBox fx:id="recentFilesBox"/>
+            </VBox>
+
+            <VBox fx:id="examplesPane">
+                <Label text="%start.examples.text" styleClass="start-heading"/>
+                <VBox fx:id="examplesBox"/>
+            </VBox>
+        </FlowPane>
+
+    </VBox>
+
+</ScrollPane>

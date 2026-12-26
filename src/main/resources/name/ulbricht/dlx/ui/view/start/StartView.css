@@ -1,0 +1,27 @@
+#startRoot {
+    -fx-background-color: transparent;
+}
+
+#startRoot > .viewport {
+    -fx-background-color: transparent;
+}
+
+.start-content {
+    -fx-padding: 2em;
+    -fx-spacing: 1.5em;
+}
+
+.start-title {
+    -fx-font-size: 1.6em;
+}
+
+.start-files {
+    -fx-hgap: 3em;
+    -fx-row-valignment: top;
+    -fx-vgap: 1.5em;
+}
+
+.start-heading {
+    -fx-font-weight: bold;
+    -fx-padding: 0 0 0.3em 0;
+}

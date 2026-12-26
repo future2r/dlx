@@ -2,6 +2,7 @@ package name.ulbricht.dlx.ui.view.main;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -21,11 +22,13 @@ import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
@@ -536,6 +539,37 @@ final class MainControllerTest {
         window.fire("main.menu.file.close.text");
         assertEquals(List.of(), window.controller().getEditorTabs().getEditors());
         assertFalse(window.isEnabled("main.menu.file.close.text"));
+    }
+
+    @Test
+    @DisplayName("the start page is shown without an editor and opens files")
+    void startPage() throws Exception {
+        final var window = open("my_main.s", ".text\n");
+        final var stage = show(window);
+        try {
+            FxToolkit.run(() -> { });
+            final var page = FxToolkit.call(() -> window.scene().lookup("#startRoot"));
+            FxToolkit.run(() -> {
+                assertFalse(page.isVisible());
+                window.menuItem("main.menu.file.close.text").fire();
+                assertTrue(page.isVisible());
+
+                assertTrue(links(page, "#examplesBox").stream().anyMatch(link -> "hello.s".equals(link.getText())));
+                final var recent = links(page, "#recentFilesBox").getFirst();
+                assertEquals("my_main.s", recent.getText());
+                recent.fire();
+                assertFalse(page.isVisible());
+                assertEquals("my_main.s", editor(window).getViewModel().getName());
+            });
+            FxToolkit.run(() -> { });
+            FxToolkit.run(() -> assertInstanceOf(CodeArea.class, window.scene().getFocusOwner()));
+        } finally {
+            FxToolkit.run(() -> stage.setScene(null));
+        }
+    }
+
+    private static List<Hyperlink> links(final Node page, final String box) {
+        return ((Parent) page.lookup(box)).getChildrenUnmodifiable().stream().map(Hyperlink.class::cast).toList();
     }
 
     @Test
@@ -1140,7 +1174,7 @@ final class MainControllerTest {
     }
 
     @Test
-    @DisplayName("without any file of the last session a new program is open")
+    @DisplayName("without any file of the last session the start page is shown")
     void restoreNothing() throws Exception {
         final var window = open("main.s", ".text\n");
         FxToolkit.run(() -> {
@@ -1150,9 +1184,9 @@ final class MainControllerTest {
         ViewServices.userPreferences().putSession(new Session(List.of(this.dir.resolve("gone.s")), null, null));
 
         show(window);
-        MainWindow.waitUntil(() -> Boolean.valueOf(names(window).size() == 1));
+        MainWindow.waitUntil(() -> Boolean.valueOf(window.scene().lookup("#startRoot").isVisible()));
 
-        assertNull(FxToolkit.call(() -> editor(window).getViewModel().getFile()));
+        assertEquals(List.of(), names(window));
     }
 
     @Test
