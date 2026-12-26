@@ -2,6 +2,8 @@ package name.ulbricht.dlx.ui.view.editor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11,12 +13,14 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import name.ulbricht.dlx.asm.Diagnostic;
 import name.ulbricht.dlx.io.FolderLinks;
 
 @DisplayName("Editor view model: files changed by other programs")
@@ -316,6 +320,66 @@ final class EditorViewModelTest {
             Thread.currentThread().interrupt();
         }
         this.pauseEnd = System.nanoTime();
+    }
+
+    @Test
+    @DisplayName("a check finds the problems of the compiler once and compiles nothing")
+    void checkProgram() {
+        this.editor.setSource(".text\nj nowhere\n");
+        assertEquals(List.of(), messages());
+
+        this.editor.checkProgram();
+        this.editor.checkProgram();
+        assertEquals(List.of("Undefined label 'nowhere'"), messages());
+
+        this.editor.setSource(".text\ntrap 0\n");
+        this.editor.checkProgram();
+        assertEquals(List.of(), messages());
+        assertNull(this.editor.getCompiledProgram());
+    }
+
+    @Test
+    @DisplayName("a check adds nothing to a program with other errors, which can hide a label")
+    void checkIncompleteProgram() {
+        this.editor.setSource(".text\nend: add r1\nj end\n");
+        final var before = messages();
+        assertEquals(1, before.size());
+
+        this.editor.checkProgram();
+
+        assertEquals(before, messages());
+    }
+
+    @Test
+    @DisplayName("a check and its removal keep what compiling has found")
+    void checkAfterCompile() {
+        this.editor.setSource(".data\n.byte 300\n");
+        assertTrue(this.editor.compile());
+        final var compiled = messages();
+        assertEquals(1, compiled.size());
+
+        this.editor.checkProgram();
+        this.editor.discardCheck();
+
+        assertEquals(compiled, messages());
+        assertNotNull(this.editor.getCompiledProgram());
+    }
+
+    @Test
+    @DisplayName("the problems of a check can be removed and found again")
+    void discardCheck() {
+        this.editor.setSource(".text\nj nowhere\n");
+        this.editor.checkProgram();
+
+        this.editor.discardCheck();
+        assertEquals(List.of(), messages());
+
+        this.editor.checkProgram();
+        assertEquals(1, messages().size());
+    }
+
+    private List<String> messages() {
+        return this.editor.getDiagnostics().stream().map(Diagnostic::message).toList();
     }
 
     @Test

@@ -67,6 +67,41 @@ public final class Compiler {
 
         LOG.log(System.Logger.Level.INFO, "Starting compilation of program " + parsed.id() + ".");
 
+        final var program = encodeCode(parsed);
+
+        if (hasErrors()) {
+            final var errorCount = this.diagnostics.stream()
+                    .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
+            LOG.log(System.Logger.Level.ERROR, "Compilation of program " + parsed.id()
+                    + " failed with " + errorCount + " error(s); no program produced.");
+            return new CompiledProgram(parsed.id(), new byte[0], this.diagnostics);
+        }
+
+        var dataOffset = parsed.code().size() * 4;
+        for (final var decl : parsed.data()) {
+            dataOffset = emitData(program, dataOffset, decl);
+        }
+
+        LOG.log(System.Logger.Level.INFO,
+                "Compilation of program " + parsed.id() + " completed successfully.");
+        return new CompiledProgram(parsed.id(), program, this.diagnostics);
+    }
+
+    /// Looks for the problems that compiling a program would report, without a message in the log.
+    ///
+    /// @param parsed the parsed program to check
+    /// @return the problems
+    public List<Diagnostic> check(final ParsedProgram parsed) {
+        requireNonNull(parsed);
+
+        encodeCode(parsed);
+        return List.copyOf(this.diagnostics);
+    }
+
+    /// Finds all problems and encodes the instructions.
+    ///
+    /// @return the program, in which only the data is missing
+    private byte[] encodeCode(final ParsedProgram parsed) {
         this.diagnostics.clear();
         this.symbols.clear();
 
@@ -99,22 +134,7 @@ public final class Compiler {
             instrAddr += 4;
         }
 
-        if (hasErrors()) {
-            final var errorCount = this.diagnostics.stream()
-                    .filter(d -> d.severity() == Diagnostic.Severity.ERROR).count();
-            LOG.log(System.Logger.Level.ERROR, "Compilation of program " + parsed.id()
-                    + " failed with " + errorCount + " error(s); no program produced.");
-            return new CompiledProgram(parsed.id(), new byte[0], this.diagnostics);
-        }
-
-        var dataOffset = codeSize;
-        for (final var decl : parsed.data()) {
-            dataOffset = emitData(program, dataOffset, decl);
-        }
-
-        LOG.log(System.Logger.Level.INFO,
-                "Compilation of program " + parsed.id() + " completed successfully.");
-        return new CompiledProgram(parsed.id(), program, this.diagnostics);
+        return program;
     }
 
     private void registerLabel(final LabelDefinition label, final int address) {

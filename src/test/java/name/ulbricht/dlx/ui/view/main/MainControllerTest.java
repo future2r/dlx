@@ -219,6 +219,41 @@ final class MainControllerTest {
     }
 
     @Test
+    @DisplayName("a missing label is found after every edit without compiling")
+    void checkedAfterTyping() throws Exception {
+        final var window = open("main.s", ".text\nj end\n");
+        MainWindow.waitUntil(() -> Boolean.valueOf(problems(window) == 1));
+
+        // The parsed program stays the same, because the comment is behind it
+        FxToolkit.run(() -> {
+            editor(window).getViewModel().sourceProperty().set(".text\nj end\n; comment\n");
+            assertEquals(0, problems(window));
+        });
+        MainWindow.waitUntil(() -> Boolean.valueOf(problems(window) == 1));
+
+        FxToolkit.run(() -> editor(window).getViewModel().sourceProperty().set(".text\nend: j end\n"));
+        Thread.sleep(700);
+        FxToolkit.run(() -> assertEquals(0, problems(window)));
+    }
+
+    @Test
+    @DisplayName("an included file is checked on its own only while no open program includes it")
+    void checkedAsPart() throws Exception {
+        final var main = Files.writeString(this.dir.resolve("main.s"), ".include \"part.s\"\n.text\nend: trap 0\n");
+        final var window = open("part.s", ".text\nj end\n");
+        final var part = FxToolkit.call(() -> editor(window).getViewModel());
+        MainWindow.waitUntil(() -> Boolean.valueOf(part.getDiagnostics().size() == 1));
+
+        FxToolkit.run(() -> window.controller().getEditorTabs().open(main));
+        MainWindow.waitUntil(() -> Boolean.valueOf(part.getDiagnostics().isEmpty()));
+        FxToolkit.run(() -> assertEquals(0, problems(window)));
+    }
+
+    private static int problems(final MainWindow window) {
+        return editor(window).getViewModel().getDiagnostics().size();
+    }
+
+    @Test
     @DisplayName("compiling right after returning to the window uses the changed file")
     void compileDuringCheck() throws Exception {
         final var window = open("main.s", ".text\ntrap 0\n");

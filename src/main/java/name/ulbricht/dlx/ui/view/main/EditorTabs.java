@@ -20,6 +20,7 @@ import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 
+import javafx.animation.PauseTransition;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
@@ -57,6 +58,9 @@ final class EditorTabs implements FolderActions {
     /// How long an action waits for files that are being checked. The window does not respond meanwhile.
     private static final Duration CHECK_LIMIT = Duration.ofSeconds(2);
 
+    /// How long the user has to stop typing until the programs are checked.
+    private static final javafx.util.Duration TYPING_PAUSE = javafx.util.Duration.millis(500);
+
     private final TabPane tabPane;
     private final FileChooser openFileChooser;
     private final FileChooser saveFileChooser;
@@ -72,6 +76,7 @@ final class EditorTabs implements FolderActions {
     // LinkedHashMap so rebuildSourceOrigins iterates editors in attach order;
     // this keeps the Problems-view group order stable across rebuilds.
     private final Map<EditorViewModel, Subscription> includedOriginsSubscriptions = new LinkedHashMap<>();
+    private final PauseTransition typingPause = new PauseTransition(TYPING_PAUSE);
 
     /// Creates the management of the editor tabs.
     ///
@@ -91,6 +96,7 @@ final class EditorTabs implements FolderActions {
         this.onSaved = requireNonNull(onSaved);
 
         configureFileChoosers();
+        this.typingPause.setOnFinished(_ -> checkPrograms());
 
         this.activeEditor.bind(this.tabPane.getSelectionModel().selectedItemProperty()
                 .map(tab -> getEditor(tab).orElse(null)));
@@ -454,8 +460,15 @@ final class EditorTabs implements FolderActions {
         // file path changes (Save As): the problems are grouped by file.
         final var includedSubscription = editor.includedOriginsProperty().subscribe(this::rebuildSourceOrigins);
         final var fileSubscription = editor.fileProperty().subscribe(this::rebuildSourceOrigins);
-        this.includedOriginsSubscriptions.put(editor, includedSubscription.and(fileSubscription));
+        // Every edit links the program again. Reading the value is necessary to be notified again.
+        final var programSubscription = editor.parsedProgramProperty().subscribe(() -> {
+            editor.getParsedProgram();
+            this.typingPause.playFromStart();
+        });
+        this.includedOriginsSubscriptions.put(editor,
+                includedSubscription.and(fileSubscription).and(programSubscription));
         rebuildSourceOrigins();
+        this.typingPause.playFromStart();
     }
 
     /// Reverses [#attachEditor].
@@ -466,6 +479,20 @@ final class EditorTabs implements FolderActions {
         }
         this.openBuffers.remove(editor);
         rebuildSourceOrigins();
+        this.typingPause.playFromStart();
+    }
+
+    /// Looks for the problems that only the compiler finds. A file that another open program includes
+    /// is checked as a part of that program, because it can use labels from there.
+    private void checkPrograms() {
+        final var editors = getEditors().stream().map(EditorView::getViewModel).toList();
+        for (final var editor : editors) {
+            if (editors.stream().anyMatch(other -> other != editor && other.includes(editor::hasFile))) {
+                editor.discardCheck();
+            } else {
+                editor.checkProgram();
+            }
+        }
     }
 
     /// Rebuilds [#sourceOrigins] from every attached editor's current state: first

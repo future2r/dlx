@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -97,6 +98,10 @@ public final class EditorViewModel implements SourceOrigin {
     // The running check of the file, or `null`, and whether to check it once more afterwards
     private Check check;
     private boolean checkAgain;
+    // Whether the diagnostics contain everything the compiler finds in the linked program, and those
+    // of them that only a check without compiling has found
+    private boolean compilerFinished;
+    private List<Diagnostic> checkDiagnostics = List.of();
 
     private final ObservableList<Diagnostic> modifiableDiagnostics = FXCollections.observableArrayList();
     // Source-attributed view used by SourceOrigin.diagnosticsProperty: only
@@ -269,9 +274,15 @@ public final class EditorViewModel implements SourceOrigin {
     ///
     /// @param isFile tells whether a canonical path belongs to the file to look for
     public boolean dependsOn(final Predicate<Path> isFile) {
-        if (this.modifiableDiagnostics.stream().anyMatch(d -> d.stage() == Diagnostic.Stage.LINKING)) {
-            return true;
-        }
+        return this.modifiableDiagnostics.stream().anyMatch(d -> d.stage() == Diagnostic.Stage.LINKING)
+                || includes(isFile);
+    }
+
+    /// {@return whether this editor's program includes a certain file, directly or through another
+    /// included file}
+    ///
+    /// @param isFile tells whether a canonical path belongs to the file to look for
+    public boolean includes(final Predicate<Path> isFile) {
         return this.modifiableIncludedOrigins.stream()
                 .flatMap(origin -> origin.canonicalPath().stream())
                 .anyMatch(isFile);
@@ -279,6 +290,8 @@ public final class EditorViewModel implements SourceOrigin {
 
     private void relink() {
         this.modifiableDiagnostics.clear();
+        this.compilerFinished = false;
+        this.checkDiagnostics = List.of();
         this.compiledProgram.set(null);
 
         final var src = this.source.get();
@@ -580,6 +593,7 @@ public final class EditorViewModel implements SourceOrigin {
         final var compiled = compiler.compile(parsed);
 
         this.modifiableDiagnostics.addAll(compiled.diagnostics());
+        this.compilerFinished = true;
 
         if (compiled.hasErrors()) {
             return false;
@@ -587,6 +601,26 @@ public final class EditorViewModel implements SourceOrigin {
 
         this.compiledProgram.set(compiled);
         return true;
+    }
+
+    /// Adds the problems that only the compiler finds, such as missing labels, to the diagnostics
+    /// without compiling the program. Like compiling, this needs a program without other errors.
+    public void checkProgram() {
+        if (this.compilerFinished || getParsedProgram() == null || hasPreCompileErrors()) {
+            return;
+        }
+        this.checkDiagnostics = new Compiler().check(getParsedProgram());
+        this.modifiableDiagnostics.addAll(this.checkDiagnostics);
+        this.compilerFinished = true;
+    }
+
+    /// Removes the problems that [#checkProgram] has found, but not those of a compilation.
+    public void discardCheck() {
+        if (!this.checkDiagnostics.isEmpty()) {
+            this.modifiableDiagnostics.removeAll(this.checkDiagnostics);
+            this.checkDiagnostics = List.of();
+            this.compilerFinished = false;
+        }
     }
 
     /// {@return whether the diagnostics list currently contains any

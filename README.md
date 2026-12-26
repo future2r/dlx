@@ -33,6 +33,8 @@ packaging use it).
 - A label that names nothing, or has the name of a register or an instruction, is reported as a warning.
 - A number that does not fit into its field is truncated and reported as a warning; one with more than 32 bits is an
   error. Most instructions read their 16-bit field as signed, so an address above 32767 is loaded with `lhi` and `ori`.
+- The editor underlines problems while typing. After a short pause it also reports what only the compiler finds, such as
+  a missing label, unless there are other errors. A file that another open program includes is checked as a part of it.
 - Unaligned access to words and half-words aborts the program.
 - `.include "relative/path.s"` splices in another source file. The path is relative to the including file, or to the
   open folder if that file has never been saved; absolute paths are rejected, cycles are reported. A file may be
