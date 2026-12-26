@@ -64,13 +64,14 @@ public final class EditorViewModel implements SourceOrigin {
     private final StringProperty source = new SimpleStringProperty();
     private final ReadOnlyBooleanWrapper dirty = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper changedOnDisk = new ReadOnlyBooleanWrapper();
-    // The content of the file as this editor knows it, from loading or saving it. Another content on the
-    // disk comes from another program. `null` without a file or if the content cannot be read.
+    // The content of the file as this editor knows it, from loading or saving it, or the text of a new
+    // program. Another source is modified; another content on the disk comes from another program.
+    // `null` if the content cannot be read.
     private String knownContent;
     // The bytes of a file that cannot be read as text, if the user kept the source nevertheless
     private byte[] keptBytes;
-    // Whether the source counts as modified only because the file is missing
-    private boolean dirtyWhileMissing;
+    // Whether the file was deleted, so that its source exists only in this editor
+    private boolean missing;
 
     private final ObservableList<Diagnostic> modifiableDiagnostics = FXCollections.observableArrayList();
     // Source-attributed view used by SourceOrigin.diagnosticsProperty: only
@@ -278,7 +279,7 @@ public final class EditorViewModel implements SourceOrigin {
         this.setSource(example);
         this.dirty.set(false);
         this.file.set(null);
-        this.knownContent = null;
+        this.knownContent = example;
     }
 
     /// Loads the content of the specified file into the editor.
@@ -289,7 +290,7 @@ public final class EditorViewModel implements SourceOrigin {
 
         final var content = SourceFile.read(fileToLoad);
         this.setSource(content);
-        this.dirtyWhileMissing = false;
+        this.missing = false;
         this.dirty.set(false);
         this.file.set(fileToLoad);
         this.knownContent = content;
@@ -319,16 +320,14 @@ public final class EditorViewModel implements SourceOrigin {
         }
         if (Files.notExists(current)) {
             this.changedOnDisk.set(false);
-            if (!isDirty()) {
-                this.dirty.set(true);
-                this.dirtyWhileMissing = true;
-            }
+            this.missing = true;
+            updateDirty();
             return;
         }
         // A file that is only out of reach, such as on a disconnected drive, is still missing
-        if (this.dirtyWhileMissing && Files.isRegularFile(current)) {
-            this.dirtyWhileMissing = false;
-            this.dirty.set(false);
+        if (this.missing && Files.isRegularFile(current)) {
+            this.missing = false;
+            updateDirty();
         }
         if (detectChange() && !isDirty()) {
             try {
@@ -409,7 +408,7 @@ public final class EditorViewModel implements SourceOrigin {
         this.knownContent = readContent(getFile());
         this.keptBytes = this.knownContent == null ? readBytes(getFile()) : null;
         this.changedOnDisk.set(false);
-        markDirty();
+        updateDirty();
     }
 
     /// Saves the current source code to the specified file. After saving, the dirty
@@ -422,7 +421,7 @@ public final class EditorViewModel implements SourceOrigin {
 
         final var content = getSource();
         SourceFile.write(fileToSave, content);
-        this.dirtyWhileMissing = false;
+        this.missing = false;
         this.dirty.set(false);
         this.file.set(fileToSave);
         this.knownContent = content;
@@ -476,9 +475,9 @@ public final class EditorViewModel implements SourceOrigin {
                 .anyMatch(d -> d.severity() == Diagnostic.Severity.ERROR);
     }
 
-    /// Marks the editor content as modified.
-    void markDirty() {
-        this.dirtyWhileMissing = false;
-        this.dirty.set(true);
+    /// Compares the source with the content of the file after one of them changed. Undoing all
+    /// changes since the last saving leaves nothing to save.
+    void updateDirty() {
+        this.dirty.set(this.missing || !getSource().equals(this.knownContent));
     }
 }

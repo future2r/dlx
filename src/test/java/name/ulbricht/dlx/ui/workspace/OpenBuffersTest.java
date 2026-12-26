@@ -1,6 +1,7 @@
 package name.ulbricht.dlx.ui.workspace;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -79,6 +80,33 @@ final class OpenBuffersTest {
 
         assertEquals(0, importer.getDiagnostics().size());
         assertEquals(1, importer.getParsedProgram().code().size());
+    }
+
+    @Test
+    @DisplayName("an included file that was deleted is used as long as it is open")
+    void includedFileDeleted() throws IOException {
+        Files.delete(this.part.getFile());
+        this.part.sourceProperty().set(".text\ntrap 1\ntrap 2\n");
+
+        assertTrue(this.main.compile());
+        assertEquals(12, this.main.getCompiledProgram().program().length);
+
+        this.buffers.remove(this.part);
+        assertEquals(1, this.main.getDiagnostics().size());
+        assertFalse(this.main.compile());
+    }
+
+    @Test
+    @DisplayName("deleted files that include each other are reported as a cycle")
+    void deletedCycle() throws IOException {
+        this.part.sourceProperty().set(".include \"main.s\"\n");
+        Files.delete(this.part.getFile());
+        Files.delete(this.main.getFile());
+
+        assertFalse(this.main.compile());
+
+        assertTrue(this.main.includedOriginsProperty().getFirst().diagnosticsProperty().getFirst().message()
+                .startsWith("Cyclic include"));
     }
 
     @Test

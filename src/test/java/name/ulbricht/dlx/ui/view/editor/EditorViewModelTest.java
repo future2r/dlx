@@ -169,6 +169,39 @@ final class EditorViewModelTest {
     }
 
     @Test
+    @DisplayName("the source counts as modified only while it differs from the last saved one")
+    void backToSaved() throws IOException {
+        edit();
+        assertState(EDITED, true, false);
+        this.editor.setSource(LOADED);
+        this.editor.updateDirty();
+        assertState(LOADED, false, false);
+
+        edit();
+        this.editor.saveFile(this.file);
+        this.editor.setSource(LOADED);
+        this.editor.updateDirty();
+        assertState(LOADED, true, false);
+    }
+
+    @Test
+    @DisplayName("undoing the changes does not hide that the file is missing or has other content")
+    void backToLoaded() throws IOException {
+        Files.delete(this.file);
+        this.editor.checkFile();
+        edit();
+        this.editor.setSource(LOADED);
+        this.editor.updateDirty();
+        assertState(LOADED, true, false);
+
+        conflict();
+        this.editor.keepSource();
+        this.editor.setSource(LOADED);
+        this.editor.updateDirty();
+        assertState(LOADED, true, false);
+    }
+
+    @Test
     @DisplayName("a new program has no file to check")
     void newFile() throws IOException {
         final var untitled = new EditorViewModel();
@@ -198,7 +231,7 @@ final class EditorViewModelTest {
 
     private void edit() {
         this.editor.setSource(EDITED);
-        this.editor.markDirty();
+        this.editor.updateDirty();
     }
 
     private void conflict() throws IOException {

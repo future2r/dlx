@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -79,7 +80,7 @@ public final class Linker {
         final var masterUnit = new SourceUnit(masterId, masterPath, masterSource, masterTokenized);
         state.registerUnit(masterUnit);
 
-        final var masterCanonical = canonicalize(masterPath);
+        final var masterCanonical = masterPath == null ? null : SourceFile.canonicalPath(masterPath);
         if (masterCanonical != null) {
             state.stack.add(masterCanonical);
         }
@@ -173,19 +174,19 @@ public final class Linker {
         final var parentDir = parentPath.getParent();
         final var resolved = (parentDir == null ? asPath : parentDir.resolve(asPath)).normalize();
 
-        try {
-            final var canonical = resolved.toRealPath();
-            if (state.stack.contains(canonical)) {
-                state.diagnostics.add(linkerError(inc.directive(), parent.id(),
-                        "Cyclic include of " + canonical));
-                return null;
-            }
-            return canonical;
-        } catch (IOException _) {
+        final var canonical = SourceFile.canonicalPath(resolved);
+        // An open editor still has the text of a deleted file
+        if (!Files.exists(canonical) && state.buffers.sourceFor(canonical).isEmpty()) {
             state.diagnostics.add(linkerError(inc.directive(), parent.id(),
                     "Cannot find include file: " + resolved));
             return null;
         }
+        if (state.stack.contains(canonical)) {
+            state.diagnostics.add(linkerError(inc.directive(), parent.id(),
+                    "Cyclic include of " + canonical));
+            return null;
+        }
+        return canonical;
     }
 
     /// Returns the already-registered [SourceUnit] for the canonical path or loads,
@@ -251,17 +252,6 @@ public final class Linker {
         try {
             return Path.of(raw);
         } catch (InvalidPathException _) {
-            return null;
-        }
-    }
-
-    private static Path canonicalize(final Path path) {
-        if (path == null) {
-            return null;
-        }
-        try {
-            return path.toRealPath();
-        } catch (IOException _) {
             return null;
         }
     }

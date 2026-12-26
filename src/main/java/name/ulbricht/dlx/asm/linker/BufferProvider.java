@@ -22,7 +22,7 @@ public interface BufferProvider {
     /// if any.
     ///
     /// @param canonical the canonical (real, normalised) path of the file the
-    ///                  linker is about to load
+    ///                  linker is about to load; the file itself may have been deleted
     /// @return the live buffer content, or empty if no open editor has the
     ///         file
     Optional<String> sourceFor(Path canonical);

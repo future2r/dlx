@@ -128,8 +128,8 @@ public final class SourceFile {
         return LINE_END.matcher(content).results().map(MatchResult::group).distinct().count() > 1;
     }
 
-    /// Returns a path that is equal for all spellings of the same file. A file that does
-    /// not exist gets its absolute path.
+    /// Returns a path that is equal for all spellings of the same file, even if the file
+    /// does not exist any more. Without its folder, the file gets its absolute path.
     ///
     /// @param file the path to the source file
     /// @return the canonical path
@@ -139,7 +139,13 @@ public final class SourceFile {
         try {
             return file.toRealPath();
         } catch (IOException _) {
-            return file.toAbsolutePath().normalize();
+            final var absolute = file.toAbsolutePath().normalize();
+            try {
+                return absolute.getParent() == null ? absolute
+                        : absolute.getParent().toRealPath().resolve(absolute.getFileName());
+            } catch (IOException _) {
+                return absolute;
+            }
         }
     }
 

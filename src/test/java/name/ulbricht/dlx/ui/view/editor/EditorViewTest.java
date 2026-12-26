@@ -44,6 +44,10 @@ final class EditorViewTest {
 
             view.undo();
             assertEquals("trap 0\n", view.getViewModel().getSource());
+            assertFalse(view.getViewModel().isDirty());
+
+            view.redo();
+            assertTrue(view.getViewModel().isDirty());
         });
     }
 

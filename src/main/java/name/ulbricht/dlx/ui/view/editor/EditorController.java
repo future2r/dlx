@@ -177,7 +177,7 @@ public final class EditorController {
             try {
                 final var source = this.sourceCodeArea.getText();
                 this.viewModel.setSource(source);
-                this.viewModel.markDirty();
+                this.viewModel.updateDirty();
             } finally {
                 this.updatingFromView = false;
             }
