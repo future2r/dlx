@@ -30,6 +30,7 @@
                 <Label text="%editor.changed.text"/>
                 <Button text="%editor.changed.reload.text" onAction="#handleReload"/>
                 <Button text="%editor.changed.keep.text" onAction="#handleKeep"/>
+                <Button text="%editor.changed.compare.text" onAction="#compareWithFile"/>
             </FlowPane>
         </VBox>
     </top>

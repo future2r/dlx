@@ -113,6 +113,11 @@ public final class EditorView implements View<Parent, EditorViewModel> {
         this.controller.dispose();
     }
 
+    /// Shows how the source differs from the file on the disk. The editor must have a file.
+    public void compareWithFile() {
+        this.controller.compareWithFile();
+    }
+
     /// {@return the current edit position in the editor}
     public ReadOnlyObjectProperty<TextPosition> editPositionProperty() {
         return this.controller.editPositionProperty();

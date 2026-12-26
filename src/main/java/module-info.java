@@ -2,6 +2,7 @@
 module name.ulbricht.dlx {
 
     // Required JDK modules
+    requires java.desktop; // Move files to the trash
     requires java.logging; // Use java.util.logging as the logging implementation
     requires java.prefs;
 
@@ -17,6 +18,7 @@ module name.ulbricht.dlx {
     opens name.ulbricht.dlx.ui to javafx.graphics;
     opens name.ulbricht.dlx.ui.scene.layout to javafx.fxml;
     opens name.ulbricht.dlx.ui.view to javafx.fxml;
+    opens name.ulbricht.dlx.ui.view.compare to javafx.fxml;
     opens name.ulbricht.dlx.ui.view.console to javafx.base, javafx.fxml;
     opens name.ulbricht.dlx.ui.view.editor to javafx.base, javafx.fxml;
     opens name.ulbricht.dlx.ui.view.folder to javafx.base, javafx.fxml;

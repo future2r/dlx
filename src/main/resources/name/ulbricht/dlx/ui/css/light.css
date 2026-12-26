@@ -8,6 +8,7 @@
     /* background colors */
     -dlx-red-background: derive(-dlx-red, 100%);
     -dlx-green-background: derive(-dlx-green, 100%);
+    -dlx-orange-background: derive(-dlx-orange, 100%);
 
     /* editor colors */
     -dlx-current-line: #EEF3FA;

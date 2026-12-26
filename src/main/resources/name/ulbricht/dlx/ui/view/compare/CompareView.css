@@ -1,0 +1,28 @@
+#rowsTableView {
+    -fx-pref-height: 40em;
+    -fx-pref-width: 960px;
+}
+
+#rowsTableView .table-cell {
+    -fx-font-family: "Consolas", "Courier New", monospace;
+}
+
+#rowsTableView .number-column {
+    -fx-alignment: center-right;
+}
+
+#rowsTableView .kind-column {
+    -fx-alignment: center;
+}
+
+#rowsTableView .table-row-cell:changed {
+    -fx-background-color: -dlx-orange-background;
+}
+
+#rowsTableView .table-row-cell:removed {
+    -fx-background-color: -dlx-red-background;
+}
+
+#rowsTableView .table-row-cell:added {
+    -fx-background-color: -dlx-green-background;
+}

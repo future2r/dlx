@@ -38,6 +38,7 @@ import name.ulbricht.dlx.config.EditorFont;
 import name.ulbricht.dlx.config.UserPreferences;
 import name.ulbricht.dlx.io.SourceFile;
 import name.ulbricht.dlx.io.SourceFolder;
+import name.ulbricht.dlx.io.Trash;
 import name.ulbricht.dlx.ui.event.TextPositionEvent;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
@@ -252,9 +253,14 @@ final class EditorTabs implements FolderActions {
     }
 
     @Override
+    public boolean hasTrash() {
+        return Trash.isAvailable();
+    }
+
+    @Override
     public void delete(final Path path) throws IOException {
         final var oldPlaces = placesOf(path);
-        Files.delete(path);
+        Trash.delete(path);
         this.userPreferences.removeRecentFile(path);
         refreshDependents(oldPlaces);
         // An open editor keeps the source, which now counts as modified

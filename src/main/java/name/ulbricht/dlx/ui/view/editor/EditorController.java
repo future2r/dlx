@@ -29,8 +29,10 @@ import jfx.incubator.scene.control.richtext.model.StyledTextModel;
 import name.ulbricht.dlx.asm.Diagnostic;
 import name.ulbricht.dlx.asm.format.LineEdit;
 import name.ulbricht.dlx.asm.format.SourceFormatter;
+import name.ulbricht.dlx.io.SourceFile;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
+import name.ulbricht.dlx.ui.view.compare.CompareView;
 import name.ulbricht.dlx.util.TextPosition;
 
 /// Controller for the editor view.
@@ -119,6 +121,18 @@ public final class EditorController {
         // React on changes of the view model
         this.sourceSubscription = this.viewModel.sourceProperty().subscribe(this::viewModelSourceChanged);
         this.diagnosticsSubscription = this.viewModel.getDiagnostics().subscribe(this::diagnosticsChanged);
+    }
+
+    /// Shows how the source differs from the file on the disk.
+    @FXML
+    void compareWithFile() {
+        final var window = this.editorRoot.getScene().getWindow();
+        try {
+            CompareView.dialog(window, this.viewModel.getName(), SourceFile.read(this.viewModel.getFile()),
+                    this.viewModel.getSource()).showAndWait();
+        } catch (final IOException ex) {
+            Alerts.error(window, Messages.getString("main.open.error").formatted(ex.getMessage())).showAndWait();
+        }
     }
 
     @FXML

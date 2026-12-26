@@ -74,6 +74,7 @@
                 </graphic>
             </MenuItem>
             <MenuItem text="%main.menu.file.saveAs.text" accelerator="Ctrl+Shift+S" onAction="#handleSaveAs" disable="${!controller.canSaveAs}"/>
+            <MenuItem text="%main.menu.file.compare.text" onAction="#handleCompare" disable="${!controller.canCompare}"/>
             <MenuItem text="%main.menu.file.close.text" accelerator="Ctrl+W" onAction="#handleClose" disable="${!controller.canSaveAs}"/>
             <SeparatorMenuItem/>
             <MenuItem text="%main.menu.file.preferences.text" onAction="#handlePreferences">

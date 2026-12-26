@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
@@ -36,6 +39,7 @@ import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import javafx.util.Duration;
 import javafx.util.Subscription;
 import jfx.incubator.scene.control.richtext.CodeArea;
 import name.ulbricht.dlx.asm.compiler.CompiledProgram;
@@ -71,6 +75,8 @@ import name.ulbricht.dlx.util.TextPosition;
 
 /// Controller for the main application view.
 public final class MainController {
+
+    private static final Duration DISK_CHECK_INTERVAL = Duration.seconds(2);
 
     // The distance of a notch of the mouse wheel in pixels
     private static final double WHEEL_STEP = 40;
@@ -130,9 +136,12 @@ public final class MainController {
     private double zoomDistance;
     private Subscription colorSchemeSubscription = Subscription.EMPTY;
     private Subscription focusSubscription = Subscription.EMPTY;
+    // Unlike watching the folders, this does not keep other programs from renaming them
+    private final Timeline diskCheck = new Timeline(new KeyFrame(DISK_CHECK_INTERVAL, _ -> checkDisk()));
 
     private final ReadOnlyBooleanWrapper canSave = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canSaveAs = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper canCompare = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canUndo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canRedo = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper canCut = new ReadOnlyBooleanWrapper();
@@ -181,6 +190,7 @@ public final class MainController {
         this.folder.set(this.userPreferences.getFolder().orElse(null));
         this.folder.subscribe(this.editorTabs::setBaseFolder);
 
+        this.diskCheck.setCycleCount(Animation.INDEFINITE);
         configureStartView();
         observePreferences();
         updateOpenRecentMenu();
@@ -389,19 +399,24 @@ public final class MainController {
         this.colorSchemeSubscription = this.window.getScene().getPreferences().colorSchemeProperty()
                 .subscribe(this::colorSchemeChanged);
 
-        // Other programs change files while they are in use, not this window
+        // Other programs change files mostly while they are in use, not this window
         this.focusSubscription = this.window.focusedProperty().subscribe(focused -> {
             if (focused.booleanValue()) {
-                this.editorTabs.checkFiles();
-                refreshFolder();
+                checkDisk();
             }
         });
+        this.diskCheck.play();
 
         // Open the files of the last session and focus an editor
         Platform.runLater(() -> this.editorSession.restore(this.userPreferences.getSession(), () -> {
             this.sessionRestored.set(true);
             this.editorTabs.getActiveEditor().ifPresent(EditorView::requestFocus);
         }));
+    }
+
+    private void checkDisk() {
+        this.editorTabs.checkFiles();
+        refreshFolder();
     }
 
     private void themeUpdated(final Theme theme) {
@@ -427,6 +442,7 @@ public final class MainController {
         this.userPreferences.putSession(this.editorSession.getSession());
         this.colorSchemeSubscription.unsubscribe();
         this.focusSubscription.unsubscribe();
+        this.diskCheck.stop();
         if (event.getSource() instanceof final Stage stage) {
             this.userPreferences.putStageState(MainView.STAGE_ID, Stages.getStageState(stage));
         }
@@ -463,6 +479,16 @@ public final class MainController {
     /// {@return whether the active editor can be saved under another name}
     public boolean isCanSaveAs() {
         return this.canSaveAs.get();
+    }
+
+    /// {@return a read-only property indicating whether the active editor has unsaved changes of a file}
+    public ReadOnlyBooleanProperty canCompareProperty() {
+        return this.canCompare.getReadOnlyProperty();
+    }
+
+    /// {@return whether the active editor has unsaved changes of a file}
+    public boolean isCanCompare() {
+        return this.canCompare.get();
     }
 
     /// {@return a read-only property indicating whether undo is available}
@@ -644,6 +670,11 @@ public final class MainController {
     @FXML
     private void handleSaveAs() {
         this.editorTabs.getActiveEditor().ifPresent(this.editorTabs::saveAs);
+    }
+
+    @FXML
+    private void handleCompare() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::compareWithFile);
     }
 
     @FXML
@@ -1017,8 +1048,12 @@ public final class MainController {
         this.canSave.unbind();
         this.canSave.set(false);
         this.canSaveAs.set(newEditorView != null);
+        this.canCompare.unbind();
+        this.canCompare.set(false);
         if (newEditorView != null) {
-            this.canSave.bind(newEditorView.getViewModel().dirtyProperty());
+            final var editor = newEditorView.getViewModel();
+            this.canSave.bind(editor.dirtyProperty());
+            this.canCompare.bind(editor.dirtyProperty().and(editor.fileProperty().isNotNull()));
         }
     }
 

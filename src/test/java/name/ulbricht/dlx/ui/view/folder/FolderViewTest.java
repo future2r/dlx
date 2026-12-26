@@ -78,6 +78,11 @@ final class FolderViewTest {
         }
 
         @Override
+        public boolean hasTrash() {
+            return false;
+        }
+
+        @Override
         public void delete(final Path path) throws IOException {
             Files.delete(path);
         }

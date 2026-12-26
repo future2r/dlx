@@ -34,6 +34,7 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
+import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
@@ -78,6 +79,8 @@ import name.ulbricht.dlx.ui.view.outline.OutlineView;
 import name.ulbricht.dlx.ui.view.problems.ProblemItem;
 import name.ulbricht.dlx.ui.view.problems.ProblemsView;
 import name.ulbricht.dlx.ui.view.search.SearchView;
+import name.ulbricht.dlx.util.TextComparison.Kind;
+import name.ulbricht.dlx.util.TextComparison.Row;
 import name.ulbricht.dlx.util.TextPosition;
 
 @DisplayName("Main controller")
@@ -570,6 +573,38 @@ final class MainControllerTest {
 
     private static List<Hyperlink> links(final Node page, final String box) {
         return ((Parent) page.lookup(box)).getChildrenUnmodifiable().stream().map(Hyperlink.class::cast).toList();
+    }
+
+    @Test
+    @DisplayName("unsaved changes are compared with the file")
+    void compareWithFile() throws Exception {
+        final var window = open("main.s", ".text\n");
+        assertFalse(window.isEnabled("main.menu.file.compare.text"));
+        show(window);
+        edit(window);
+        final var rows = new ArrayList<Row>();
+        FxToolkit.run(() -> {
+            Platform.runLater(() -> {
+                final var dialog = (DialogPane) Window.getWindows().getLast().getScene().getRoot();
+                ((TableView<?>) dialog.getContent()).getItems().stream().map(Row.class::cast).forEach(rows::add);
+                ((Button) dialog.lookupButton(ButtonType.CLOSE)).fire();
+            });
+            window.menuItem("main.menu.file.compare.text").fire();
+        });
+        assertEquals(List.of(Kind.EQUAL, Kind.ADDED, Kind.EQUAL), rows.stream().map(Row::kind).toList());
+        assertEquals("trap 0", rows.get(1).newLine().text());
+    }
+
+    @Test
+    @DisplayName("changes on the disk are noticed while the window stays in use")
+    void watchDisk() throws Exception {
+        final var window = open("main.s", ".text\n");
+        final var stage = show(window);
+        MainWindow.waitUntil(() -> Boolean.valueOf(window.scene().getWindow() == stage));
+        FxToolkit.run(() -> { });
+        Files.writeString(this.dir.resolve("main.s"), "; changed\n");
+        MainWindow.waitUntil(() -> Boolean.valueOf("; changed\n".equals(editor(window).getViewModel().getSource())));
+        FxToolkit.run(() -> window.controller().windowHiding(new WindowEvent(stage, WindowEvent.WINDOW_HIDING)));
     }
 
     @Test
