@@ -1,7 +1,7 @@
 # DLX Simulator
 
 Simulator for the DLX RISC processor (assembler and 5-stage pipeline CPU) with Java 27 and
-JavaFX 27. Architecture and assembler dialect: `README.md`.
+JavaFX 27.
 
 ## Build
 
@@ -22,6 +22,7 @@ JavaFX 27. Architecture and assembler dialect: `README.md`.
 - Run `mvnw verify` before every commit and commit only if it passes. Then review the diff for
   leftovers (debug output, commented-out code, missing tests).
 - Code, identifiers, Javadoc and all documentation are in English.
+- Documentation describes the current state briefly: no history, no user manual, nothing the code already says.
 - Doc comments are Markdown only (`///`, JEP 467); never write `/** */`.
 - Local variables use `var` wherever the type stays exactly the same (not with `null`, lambdas,
   array initializers, numeric widening or boxing).
@@ -32,6 +33,9 @@ JavaFX 27. Architecture and assembler dialect: `README.md`.
 
 ## Project specifics
 
+- The assembler has four stages (lexer, linker, parser, compiler). The linker resolves `.include` and keeps the file of
+  every diagnostic.
+- The CPU detects hazards, forwards data and executes each cycle as snapshot, then commit.
 - The DLX processor (instruction set, register conventions, pipeline) is described in the Javadoc of
   `name.ulbricht.dlx.simulator`.
 - Expose properties via `.getReadOnlyProperty()`, never the raw wrapper.
