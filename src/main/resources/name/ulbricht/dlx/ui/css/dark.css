@@ -1,4 +1,5 @@
 @import url("modena-dark.css");
+@import url("flat.css");
 
 .root {
     /* common colors */
@@ -11,6 +12,12 @@
     -dlx-red-background: derive(-dlx-red, -50%);
     -dlx-green-background: derive(-dlx-green, -50%);
     -dlx-orange-background: derive(-dlx-orange, -50%);
+
+    /* frames and scroll bars */
+    -dlx-line: #4A4A4A;
+    -dlx-faint-line: #383838;
+    -dlx-thumb: #5A5A5A;
+    -dlx-thumb-hover: #808080;
 
     /* editor colors */
     -dlx-current-line: #35393F;

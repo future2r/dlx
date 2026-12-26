@@ -1,3 +1,5 @@
+@import url("flat.css");
+
 .root {
     /* common colors */
     -dlx-red: #A1260D;
@@ -9,6 +11,12 @@
     -dlx-red-background: derive(-dlx-red, 100%);
     -dlx-green-background: derive(-dlx-green, 100%);
     -dlx-orange-background: derive(-dlx-orange, 100%);
+
+    /* frames and scroll bars */
+    -dlx-line: #C8C8C8;
+    -dlx-faint-line: #E6E6E6;
+    -dlx-thumb: #C4C4C4;
+    -dlx-thumb-hover: #9A9A9A;
 
     /* editor colors */
     -dlx-current-line: #EEF3FA;

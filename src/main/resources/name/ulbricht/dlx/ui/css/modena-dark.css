@@ -26,3 +26,8 @@
     -fx-page-bullet-border: #616161;
     -fx-page-indicator-hover-border: #0078d4;
 }
+
+/* Modena makes the prompt darker than the field */
+.text-input {
+    -fx-prompt-text-fill: #8C8C8C;
+}
