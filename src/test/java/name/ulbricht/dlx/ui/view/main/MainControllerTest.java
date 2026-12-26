@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javafx.application.ColorScheme;
 import javafx.application.Platform;
@@ -42,6 +43,7 @@ import name.ulbricht.dlx.asm.lexer.Lexer;
 import name.ulbricht.dlx.asm.linker.Linker;
 import name.ulbricht.dlx.asm.parser.Parser;
 import name.ulbricht.dlx.config.ProcessorSpeed;
+import name.ulbricht.dlx.config.Session;
 import name.ulbricht.dlx.config.UserPreferences;
 import name.ulbricht.dlx.ui.FxToolkit;
 import name.ulbricht.dlx.ui.event.TextPositionEvent;
@@ -79,6 +81,7 @@ final class MainControllerTest {
 
     @AfterEach
     void tearDown() {
+        ViewServices.userPreferences().putSession(Session.EMPTY);
         ViewServices.userPreferences().putProcessorSpeed(UserPreferences.DEFAULT_PROCESSOR_SPEED);
     }
 
@@ -593,15 +596,106 @@ final class MainControllerTest {
     }
 
     @Test
+    @DisplayName("the files of the last session are open again, without those that do not exist any more")
+    void restoreSession() throws Exception {
+        final var a = Files.writeString(this.dir.resolve("a.s"), ".text\n");
+        final var b = Files.writeString(this.dir.resolve("b.s"), ".text\n");
+        final var window = open("main.s", ".text\n");
+        final var recentFiles = List.copyOf(ViewServices.userPreferences().getRecentFiles());
+        ViewServices.userPreferences().putSession(new Session(List.of(a, this.dir.resolve("gone.s"), b), a));
+
+        final var stage = show(window);
+        MainWindow.waitUntil(() -> Boolean.valueOf(names(window).size() == 3));
+
+        assertEquals(List.of("main.s", "a.s", "b.s"), names(window));
+        assertEquals("a.s", FxToolkit.call(() -> editor(window).getName()));
+        assertEquals(recentFiles, ViewServices.userPreferences().getRecentFiles());
+
+        FxToolkit.run(() -> window.controller().windowHiding(new WindowEvent(stage, WindowEvent.WINDOW_HIDING)));
+        assertEquals(new Session(List.of(this.dir.resolve("main.s"), a, b), a),
+                ViewServices.userPreferences().getSession());
+    }
+
+    @Test
+    @DisplayName("without any file of the last session a new program is open")
+    void restoreNothing() throws Exception {
+        final var window = open("main.s", ".text\n");
+        FxToolkit.run(() -> {
+            final var tab = window.tabs().filter(t -> t.getUserData() instanceof EditorView).findFirst().orElseThrow();
+            tab.getTabPane().getTabs().remove(tab);
+        });
+        ViewServices.userPreferences().putSession(new Session(List.of(this.dir.resolve("gone.s")), null));
+
+        show(window);
+        MainWindow.waitUntil(() -> Boolean.valueOf(names(window).size() == 1));
+
+        assertNull(FxToolkit.call(() -> editor(window).getViewModel().getFile()));
+    }
+
+    @Test
+    @DisplayName("files that are deleted, out of reach or cannot be read do not stay in the session")
+    void restoreOutOfReach() throws Exception {
+        final var main = this.dir.resolve("main.s");
+        final var away = this.dir.resolve("drive/away.s");
+        final var unreadable = Files.write(this.dir.resolve("binary.s"), new byte[] { (byte) 0xff });
+        final var window = open("main.s", ".text\n");
+        final var session = new EditorSession(window.controller().getEditorTabs(),
+                task -> Thread.ofPlatform().start(task), Platform::runLater);
+        final var restored = new AtomicBoolean();
+
+        FxToolkit.run(() -> session.restore(
+                new Session(List.of(away, unreadable, this.dir.resolve("gone.s")), away), () -> restored.set(true)));
+        MainWindow.waitUntil(() -> Boolean.valueOf(restored.get()));
+        assertEquals(new Session(List.of(main), main), FxToolkit.call(session::getSession));
+    }
+
+    @Test
+    @DisplayName("a file that does not answer delays the others only shortly and is not lost")
+    void restoreSlowFile() throws Exception {
+        final var slow = Files.writeString(this.dir.resolve("slow.s"), ".text\n");
+        final var b = Files.writeString(this.dir.resolve("b.s"), ".text\n");
+        final var window = open("main.s", ".text\n");
+        final var held = new ArrayList<Runnable>();
+        final var tabs = window.controller().getEditorTabs();
+        final var session = new EditorSession(tabs, task -> {
+            // The first task belongs to the first file
+            if (held.isEmpty()) {
+                held.add(task);
+            } else {
+                Thread.ofPlatform().start(task);
+            }
+        }, Platform::runLater);
+        final var restored = new AtomicBoolean();
+
+        FxToolkit.run(() -> session.restore(new Session(List.of(slow, b), slow), () -> restored.set(true)));
+        MainWindow.waitUntil(() -> Boolean.valueOf(restored.get()));
+        assertEquals(List.of("main.s", "b.s"), names(window));
+        assertEquals(List.of(this.dir.resolve("main.s"), b, slow), FxToolkit.call(session::getSession).files());
+
+        held.getFirst().run();
+        MainWindow.waitUntil(() -> Boolean.valueOf(names(window).size() == 3));
+        assertEquals("main.s", FxToolkit.call(() -> editor(window).getName()));
+        assertEquals(3, FxToolkit.call(session::getSession).files().size());
+    }
+
+    private static List<String> names(final MainWindow window) {
+        return window.controller().getEditorTabs().getEditors().stream().map(EditorView::getName).toList();
+    }
+
+    private static Stage show(final MainWindow window) throws Exception {
+        return FxToolkit.call(() -> {
+            final var stage = new Stage();
+            stage.setScene(window.scene());
+            window.controller().windowShown(new WindowEvent(stage, WindowEvent.WINDOW_SHOWN));
+            return stage;
+        });
+    }
+
+    @Test
     @DisplayName("the window follows a change of the color scheme until it is hidden")
     void colorScheme() throws Exception {
         final var window = open("main.s", ".text\n");
-        final var stage = FxToolkit.call(() -> {
-            final var newStage = new Stage();
-            newStage.setScene(window.scene());
-            window.controller().windowShown(new WindowEvent(newStage, WindowEvent.WINDOW_SHOWN));
-            return newStage;
-        });
+        final var stage = show(window);
 
         // The automatic theme takes its value from the system, here it is set directly
         FxToolkit.run(() -> window.scene().getPreferences().setColorScheme(ColorScheme.DARK));

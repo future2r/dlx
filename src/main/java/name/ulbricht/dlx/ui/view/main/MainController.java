@@ -40,6 +40,7 @@ import name.ulbricht.dlx.ui.scene.control.Alerts;
 import name.ulbricht.dlx.ui.stage.Stages;
 import name.ulbricht.dlx.ui.util.FormatUtil;
 import name.ulbricht.dlx.ui.view.View;
+import name.ulbricht.dlx.ui.view.ViewServices;
 import name.ulbricht.dlx.ui.view.console.ConsoleView;
 import name.ulbricht.dlx.ui.view.editor.EditorView;
 import name.ulbricht.dlx.ui.view.folder.FolderView;
@@ -116,6 +117,7 @@ public final class MainController {
 
     private final ObjectProperty<Path> folder = new SimpleObjectProperty<>();
     private EditorTabs editorTabs;
+    private EditorSession editorSession;
 
     /// Creates a new main controller instance.
     public MainController() {
@@ -137,6 +139,8 @@ public final class MainController {
     private void initialize() {
         this.editorTabs = new EditorTabs(this.editorsTabPane, this.openFileChooser, this.saveFileChooser,
                 this.userPreferences, () -> this.window, this::refreshFolder);
+        this.editorSession = new EditorSession(this.editorTabs,
+                task -> Thread.ofPlatform().daemon().name("session-reader").start(task), ViewServices.uiExecutor());
         this.folder.set(this.userPreferences.getFolder().orElse(null));
 
         observePreferences();
@@ -262,11 +266,13 @@ public final class MainController {
             }
         });
 
-        // Open a new editor and focus it
-        Platform.runLater(() -> {
-            this.editorTabs.openNew();
+        // Open the files of the last session, or else a new editor, and focus it
+        Platform.runLater(() -> this.editorSession.restore(this.userPreferences.getSession(), () -> {
+            if (this.editorTabs.getEditors().isEmpty()) {
+                this.editorTabs.openNew();
+            }
             this.editorTabs.getActiveEditor().ifPresent(EditorView::requestFocus);
-        });
+        }));
     }
 
     private void themeUpdated(final Theme theme) {
@@ -289,6 +295,7 @@ public final class MainController {
     }
 
     void windowHiding(final WindowEvent event) {
+        this.userPreferences.putSession(this.editorSession.getSession());
         this.colorSchemeSubscription.unsubscribe();
         this.focusSubscription.unsubscribe();
         if (event.getSource() instanceof final Stage stage) {

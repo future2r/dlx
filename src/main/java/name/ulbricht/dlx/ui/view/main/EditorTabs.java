@@ -48,6 +48,8 @@ import name.ulbricht.dlx.ui.workspace.OpenBuffers;
 /// collects the sources that can have problems.
 final class EditorTabs implements FolderActions {
 
+    private static final System.Logger LOG = System.getLogger(EditorTabs.class.getName());
+
     /// How long an action waits for files that are being checked. The window does not respond meanwhile.
     private static final Duration CHECK_LIMIT = Duration.ofSeconds(2);
 
@@ -272,6 +274,24 @@ final class EditorTabs implements FolderActions {
         });
     }
 
+    /// Opens a file that was open before the application was closed. The recent files stay as they
+    /// are, and a file that cannot be read is left out without a message.
+    ///
+    /// @param file   the file to open
+    /// @param select whether to select its tab
+    void restore(final Path file, final boolean select) {
+        try {
+            final var tab = findTab(file);
+            if (tab.isEmpty()) {
+                add(EditorView.load(file, this.openBuffers), select);
+            } else if (select) {
+                this.tabPane.getSelectionModel().select(tab.get());
+            }
+        } catch (final IOException ex) {
+            LOG.log(System.Logger.Level.WARNING, "Cannot open " + file + " again", ex);
+        }
+    }
+
     private Optional<Tab> findTab(final Path file) {
         final var canonical = SourceFile.canonicalPath(file);
         return this.tabPane.getTabs().stream()
@@ -282,6 +302,10 @@ final class EditorTabs implements FolderActions {
     }
 
     private void add(final EditorView editorView) {
+        add(editorView, true);
+    }
+
+    private void add(final EditorView editorView, final boolean select) {
         final var tab = ViewTabs.create(editorView);
 
         tab.setOnCloseRequest(event -> {
@@ -292,7 +316,9 @@ final class EditorTabs implements FolderActions {
         tab.setOnClosed(_ -> editorView.dispose());
 
         this.tabPane.getTabs().add(tab);
-        this.tabPane.getSelectionModel().select(tab);
+        if (select) {
+            this.tabPane.getSelectionModel().select(tab);
+        }
     }
 
     private static Optional<EditorView> getEditor(final Tab tab) {

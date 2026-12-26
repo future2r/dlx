@@ -60,8 +60,12 @@ public final class UserPreferences {
     private static final String LOG_LEVEL_KEY = LOG_LEVEL_PROPERTY;
 
     private static final String RECENT_FILES_NODE = RECENT_FILES_PROPERTY;
-    private static final String RECENT_FILES_COUNT_KEY = "count";
     private static final int MAX_RECENT_FILES = 5;
+
+    private static final String SESSION_NODE = "session";
+    private static final String SESSION_ACTIVE_KEY = "active";
+
+    private static final String FILES_COUNT_KEY = "count";
 
     private static final String STAGES_NODE = "stages";
     private static final String STAGE_MAXIMIZED_KEY = "maximized";
@@ -80,7 +84,7 @@ public final class UserPreferences {
     public UserPreferences() {
         this.preferences = Preferences.userRoot().node(ROOT_NODE);
 
-        this.recentFiles.addAll(loadRecentFiles());
+        this.recentFiles.addAll(loadFiles(this.preferences.node(RECENT_FILES_NODE)));
     }
 
     /// Adds a preference change listener.
@@ -233,6 +237,30 @@ public final class UserPreferences {
         }
     }
 
+    /// {@return the files that were open when the application was closed. They may not exist any more.}
+    public Session getSession() {
+        final var node = this.preferences.node(SESSION_NODE);
+        final var files = loadFiles(node);
+        final var active = node.get(SESSION_ACTIVE_KEY, null);
+        return new Session(files, files.stream().filter(file -> file.toString().equals(active)).findFirst()
+                .orElse(null));
+    }
+
+    /// Saves the files that are open when the application is closed.
+    ///
+    /// @param session the open files, must not be `null`
+    public void putSession(final Session session) {
+        requireNonNull(session);
+
+        final var node = this.preferences.node(SESSION_NODE);
+        persistFiles(node, session.files());
+        if (session.activeFile() == null) {
+            node.remove(SESSION_ACTIVE_KEY);
+        } else {
+            node.put(SESSION_ACTIVE_KEY, session.activeFile().toString());
+        }
+    }
+
     /// Returns the saved stage state for the given stage identifier.
     ///
     /// @param stageId identifies the stage, must not be `null`
@@ -288,9 +316,8 @@ public final class UserPreferences {
         }
     }
 
-    private List<Path> loadRecentFiles() {
-        final var node = this.preferences.node(RECENT_FILES_NODE);
-        final var count = node.getInt(RECENT_FILES_COUNT_KEY, 0);
+    private static List<Path> loadFiles(final Preferences node) {
+        final var count = node.getInt(FILES_COUNT_KEY, 0);
         final var files = new ArrayList<Path>();
         for (var i = 0; i < count; i++) {
             final var value = node.get(String.valueOf(i), null);
@@ -306,13 +333,17 @@ public final class UserPreferences {
     }
 
     private void persistRecentFiles() {
-        final var node = this.preferences.node(RECENT_FILES_NODE);
-        final var size = this.recentFiles.size();
-        node.putInt(RECENT_FILES_COUNT_KEY, size);
+        persistFiles(this.preferences.node(RECENT_FILES_NODE), this.recentFiles);
+    }
+
+    private static void persistFiles(final Preferences node, final List<Path> files) {
+        final var oldSize = node.getInt(FILES_COUNT_KEY, 0);
+        final var size = files.size();
+        node.putInt(FILES_COUNT_KEY, size);
         for (var i = 0; i < size; i++) {
-            node.put(String.valueOf(i), this.recentFiles.get(i).toString());
+            node.put(String.valueOf(i), files.get(i).toString());
         }
-        for (var i = size; i < MAX_RECENT_FILES; i++) {
+        for (var i = size; i < oldSize; i++) {
             node.remove(String.valueOf(i));
         }
     }

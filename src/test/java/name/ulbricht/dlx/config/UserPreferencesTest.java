@@ -129,6 +129,24 @@ final class UserPreferencesTest {
     }
 
     @Test
+    @DisplayName("The last session replaces the one before completely")
+    void session() {
+        assertEquals(Session.EMPTY, this.prefs.getSession());
+        final var first = Path.of("first.s");
+        final var second = Path.of("second.s");
+        final var session = new Session(List.of(first, second), second);
+
+        this.prefs.putSession(session);
+        assertEquals(session, new UserPreferences().getSession());
+
+        this.prefs.putSession(new Session(List.of(first), null));
+        assertEquals(new Session(List.of(first), null), this.prefs.getSession());
+        // An entry left over from the larger list would come back here
+        Preferences.userRoot().node("name/ulbricht/dlx/session").putInt("count", 2);
+        assertEquals(List.of(first), this.prefs.getSession().files());
+    }
+
+    @Test
     @DisplayName("Invalid stored values are replaced by the defaults")
     void invalidValues() {
         final var node = Preferences.userRoot().node("name/ulbricht/dlx");
