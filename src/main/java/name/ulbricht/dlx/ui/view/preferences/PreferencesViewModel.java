@@ -3,9 +3,11 @@ package name.ulbricht.dlx.ui.view.preferences;
 import static java.util.Objects.requireNonNull;
 
 import javafx.beans.NamedArg;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyListProperty;
 import javafx.beans.property.ReadOnlyListWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -33,6 +35,8 @@ public final class PreferencesViewModel {
             FXCollections.unmodifiableObservableList(FXCollections.observableArrayList(System.Logger.Level.values())));
     private final ObjectProperty<System.Logger.Level> selectedLogLevel = new SimpleObjectProperty<>();
 
+    private final BooleanProperty formatOnSave = new SimpleBooleanProperty();
+
     private final UserPreferences userPreferences;
 
     /// Creates a new instance.
@@ -43,6 +47,7 @@ public final class PreferencesViewModel {
 
         this.selectedProcessorSpeed.set(this.userPreferences.getProcessorSpeed());
         this.selectedMemorySize.set(this.userPreferences.getMemorySize());
+        this.formatOnSave.set(this.userPreferences.isFormatOnSave());
         this.selectedTheme.set(this.userPreferences.getTheme());
         this.selectedLogLevel.set(this.userPreferences.getLogLevel());
     }
@@ -85,6 +90,16 @@ public final class PreferencesViewModel {
     /// {@return the currently selected memory size}
     public MemorySize getSelectedMemorySize() {
         return this.selectedMemorySize.get();
+    }
+
+    /// {@return a property for whether saving a source formats it}
+    public BooleanProperty formatOnSaveProperty() {
+        return this.formatOnSave;
+    }
+
+    /// {@return whether saving a source formats it}
+    public boolean isFormatOnSave() {
+        return this.formatOnSave.get();
     }
 
     /// {@return a read-only property for the available themes}
@@ -131,6 +146,7 @@ public final class PreferencesViewModel {
         // Restore in this dialog only, user still needs to save the preferences
         this.selectedProcessorSpeed.set(UserPreferences.DEFAULT_PROCESSOR_SPEED);
         this.selectedMemorySize.set(UserPreferences.DEFAULT_MEMORY_SIZE);
+        this.formatOnSave.set(false);
         this.selectedTheme.set(UserPreferences.DEFAULT_THEME);
         this.selectedLogLevel.set(UserPreferences.DEFAULT_LOG_LEVEL);
     }
@@ -138,6 +154,7 @@ public final class PreferencesViewModel {
     void savePreferences() {
         this.userPreferences.putProcessorSpeed(getSelectedProcessorSpeed());
         this.userPreferences.putMemorySize(getSelectedMemorySize());
+        this.userPreferences.putFormatOnSave(isFormatOnSave());
         this.userPreferences.putTheme(getSelectedTheme());
         this.userPreferences.putLogLevel(getSelectedLogLevel());
     }

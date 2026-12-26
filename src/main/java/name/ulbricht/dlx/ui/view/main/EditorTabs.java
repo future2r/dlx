@@ -613,6 +613,10 @@ final class EditorTabs implements FolderActions {
 
     private boolean saveToFile(final EditorView editor, final Path file) {
         final var editorViewModel = editor.getViewModel();
+        // First, because an edit unifies the line ends, which the user is asked about
+        if (this.userPreferences.isFormatOnSave()) {
+            editor.format();
+        }
         if (editorViewModel.overwritesForeignChanges(file)
                         && !confirmWarning("main.save.changedOnDisk", "main.save.anyway", editor)
                 || editorViewModel.unifiesLineEnds(file)

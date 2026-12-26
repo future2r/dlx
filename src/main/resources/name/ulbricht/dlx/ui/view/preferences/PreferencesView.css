@@ -3,6 +3,7 @@
 }
 
 #processorPane,
+#editorPane,
 #designPane,
 #diagnosticsPane {
     -fx-hgap: 0.5em;

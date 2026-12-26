@@ -54,6 +54,7 @@ public final class UserPreferences {
     private static final String ROOT_NODE = "name/ulbricht/dlx";
     private static final String RECENT_DIRECTORY_KEY = RECENT_DIRECTORY_PROPERTY;
     private static final String FOLDER_KEY = "folder";
+    private static final String FORMAT_ON_SAVE_KEY = "formatOnSave";
     private static final String MEMORY_SIZE_KEY = MEMORY_SIZE_PROPERTY;
     private static final String PROCESSOR_SPEED_KEY = PROCESSOR_SPEED_PROPERTY;
     private static final String THEME_KEY = THEME_PROPERTY;
@@ -141,6 +142,18 @@ public final class UserPreferences {
     /// @param folder the folder to set, or null to remove the preference
     public void putFolder(final Path folder) {
         putPath(FOLDER_KEY, folder);
+    }
+
+    /// {@return whether saving a source formats it, which is off if not set or invalid}
+    public boolean isFormatOnSave() {
+        return this.preferences.getBoolean(FORMAT_ON_SAVE_KEY, false);
+    }
+
+    /// Set whether saving a source formats it.
+    ///
+    /// @param formatOnSave whether to format a source before it is saved
+    public void putFormatOnSave(final boolean formatOnSave) {
+        this.preferences.putBoolean(FORMAT_ON_SAVE_KEY, formatOnSave);
     }
 
     /// {@return the memory size, or [MemorySize#SMALL] if not set or invalid}

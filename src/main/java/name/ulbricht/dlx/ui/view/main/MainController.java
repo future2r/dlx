@@ -586,6 +586,11 @@ public final class MainController {
     }
 
     @FXML
+    private void handleFormat() {
+        this.editorTabs.getActiveEditor().ifPresent(EditorView::format);
+    }
+
+    @FXML
     private void handleFindInFiles() {
         final var view = showView(SearchView.class, this::createSearchView);
         // A tab that was just added or selected cannot get the focus yet

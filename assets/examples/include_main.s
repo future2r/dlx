@@ -4,6 +4,6 @@
         .include "include_utils.s"
 
         .text
-main:   addi r4, r0, msg
-        trap 3
-        trap 0
+main:   addi    r4, r0, msg
+        trap    3
+        trap    0

@@ -4,6 +4,7 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.DialogPane;
 import name.ulbricht.dlx.config.MemorySize;
@@ -26,6 +27,8 @@ public final class PreferencesController {
     private ChoiceBox<ProcessorSpeed> processorSpeedChoiceBox;
     @FXML
     private ChoiceBox<MemorySize> memorySizeChoiceBox;
+    @FXML
+    private CheckBox formatOnSaveCheckBox;
     @FXML
     private ChoiceBox<Theme> themeChoiceBox;
     @FXML
@@ -53,6 +56,8 @@ public final class PreferencesController {
 
         this.memorySizeChoiceBox.itemsProperty().bind(this.viewModel.memorySizesProperty());
         this.memorySizeChoiceBox.valueProperty().bindBidirectional(this.viewModel.selectedMemorySizeProperty());
+
+        this.formatOnSaveCheckBox.selectedProperty().bindBidirectional(this.viewModel.formatOnSaveProperty());
 
         this.themeChoiceBox.itemsProperty().bind(this.viewModel.themesProperty());
         this.themeChoiceBox.valueProperty().bindBidirectional(this.viewModel.selectedThemeProperty());

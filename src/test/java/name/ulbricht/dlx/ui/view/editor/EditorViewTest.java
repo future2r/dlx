@@ -149,6 +149,67 @@ final class EditorViewTest {
         });
     }
 
+    @Test
+    @DisplayName("formatting is a single change that keeps the line ends and the caret at its character")
+    void format(@TempDir final Path dir) throws Exception {
+        final var source = "; head\r\nl:add r1,r2,r3\r\n   \r\n  trap 0\r\n; end\r\n";
+        final var view = load(dir, source);
+        FxToolkit.run(() -> {
+            new Scene(view.getRoot()).getRoot().applyCss();
+            view.showEditPosition(new TextPosition(1, 10));
+
+            view.format();
+
+            final var formatted = "; head\r\nl:      add     r1, r2, r3\r\n\r\n        trap    0\r\n; end\r\n";
+            assertEquals(formatted, view.getViewModel().getSource());
+            assertEquals(new TextPosition(1, 21), view.getEditPosition());
+            assertTrue(view.getViewModel().isDirty());
+
+            view.undo();
+            assertEquals(source, view.getViewModel().getSource());
+            assertFalse(view.undoableProperty().get());
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            0, 8, 8
+            0, 4, 4
+            0, 16, 16
+            1, 0, 8
+            1, 1, 8
+            1, 2, 8
+            1, 3, 9
+            1, 5, 11
+            1, 6, 16
+            1, 8, 18
+            1, 9, 20
+            1, 14, 26
+            1, 16, 26
+            2, 3, 0
+            """)
+    @DisplayName("formatting keeps the caret in front of the same character, and in an unchanged line in its column")
+    void formatCaret(final int line, final int column, final int newColumn, @TempDir final Path dir) throws Exception {
+        final var view = load(dir, "        add     r1, r2, r3\n  add r1,r2,r3  \n   ");
+        FxToolkit.run(() -> {
+            view.showEditPosition(new TextPosition(line, column));
+            view.format();
+            assertEquals(new TextPosition(line, newColumn), view.getEditPosition());
+        });
+    }
+
+    @Test
+    @DisplayName("formatting a formatted program changes nothing")
+    void formatAgain(@TempDir final Path dir) throws Exception {
+        final var view = load(dir, "        trap    0");
+        FxToolkit.run(() -> {
+            new Scene(view.getRoot()).getRoot().applyCss();
+            view.format();
+            assertFalse(view.undoableProperty().get());
+            assertFalse(view.getViewModel().isDirty());
+        });
+    }
+
     private static EditorView load(final Path dir, final String source) throws Exception {
         final var file = Files.writeString(dir.resolve("program.s"), source);
         return FxToolkit.call(() -> EditorView.load(file, BufferProvider.NONE));

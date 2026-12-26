@@ -96,6 +96,7 @@ final class MainControllerTest {
     void tearDown() {
         ViewServices.userPreferences().putSession(Session.EMPTY);
         ViewServices.userPreferences().putProcessorSpeed(UserPreferences.DEFAULT_PROCESSOR_SPEED);
+        ViewServices.userPreferences().putFormatOnSave(false);
     }
 
     @Test
@@ -155,6 +156,26 @@ final class MainControllerTest {
 
         assertFalse(window.isEnabled(SAVE));
         assertEquals(CHANGED, Files.readString(this.dir.resolve("main.s")));
+    }
+
+    @Test
+    @DisplayName("the menu formats the program, and saving does it only if the user prefers that")
+    void format() throws Exception {
+        final var file = this.dir.resolve("main.s");
+        final var window = open("main.s", ".text\n");
+        edit(window);
+        window.fire(SAVE);
+        assertEquals(CHANGED, Files.readString(file));
+
+        window.fire("main.menu.edit.format.text");
+        final var formatted = FxToolkit.call(() -> editor(window).getViewModel().getSource());
+        assertEquals("        .text\n        trap    0\n", formatted);
+
+        ViewServices.userPreferences().putFormatOnSave(true);
+        FxToolkit.run(() -> type(editor(window), CHANGED + "nop\n"));
+        window.fire(SAVE);
+        assertEquals(formatted + "        nop\n", Files.readString(file));
+        assertFalse(window.isEnabled(SAVE));
     }
 
     @ParameterizedTest

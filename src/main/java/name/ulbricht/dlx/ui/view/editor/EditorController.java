@@ -3,6 +3,7 @@ package name.ulbricht.dlx.ui.view.editor;
 import static java.util.Objects.requireNonNull;
 
 import java.io.IOException;
+import java.util.stream.IntStream;
 
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -19,6 +20,7 @@ import jfx.incubator.scene.control.richtext.LineEnding;
 import jfx.incubator.scene.control.richtext.TextPos;
 import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 import jfx.incubator.scene.control.richtext.model.StyledTextModel;
+import name.ulbricht.dlx.asm.format.SourceFormatter;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.scene.control.Alerts;
 import name.ulbricht.dlx.util.TextPosition;
@@ -174,6 +176,50 @@ public final class EditorController {
 
     void paste() {
         this.sourceCodeArea.paste();
+    }
+
+    /// Formats the source. This is a single change, so that a single undo takes it back, and the
+    /// caret stays at its character.
+    void format() {
+        final var lines = IntStream.range(0, this.sourceCodeArea.getParagraphCount())
+                .mapToObj(this.sourceCodeArea::getPlainText).toList();
+        final var formatted = new SourceFormatter().format(lines);
+        final var changed = IntStream.range(0, lines.size())
+                .filter(i -> !lines.get(i).equals(formatted.get(i))).summaryStatistics();
+        if (changed.getCount() == 0) {
+            return;
+        }
+
+        final var caret = getEditPosition();
+        final var first = changed.getMin();
+        final var last = changed.getMax();
+        this.sourceCodeArea.replaceText(TextPos.ofLeading(first, 0),
+                this.codeModel.getEndOfParagraphTextPos(last),
+                String.join("\n", formatted.subList(first, last + 1)));
+        moveCaret(new TextPosition(caret.line(),
+                moveColumn(lines.get(caret.line()), caret.column(), formatted.get(caret.line()))));
+    }
+
+    /// {@return the column in the formatted line in front of the same character, or behind the one
+    /// before if there is a space at the column} A column in the indentation becomes its end.
+    private static int moveColumn(final String line, final int column, final String formatted) {
+        if (line.equals(formatted)) {
+            return column;
+        }
+        final var toNext = line.substring(0, column).isBlank()
+                || column < line.length() && !Character.isWhitespace(line.charAt(column));
+        var visible = line.substring(0, column).chars().filter(c -> !Character.isWhitespace(c)).count();
+        var result = 0;
+        while (visible > 0) {
+            if (!Character.isWhitespace(formatted.charAt(result))) {
+                visible--;
+            }
+            result++;
+        }
+        while (toNext && result < formatted.length() && Character.isWhitespace(formatted.charAt(result))) {
+            result++;
+        }
+        return result;
     }
 
     FindView getFindView() {

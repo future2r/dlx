@@ -162,6 +162,11 @@ public final class EditorView implements View<Parent, EditorViewModel> {
         this.controller.paste();
     }
 
+    /// Arranges the source in columns. A single undo takes this back.
+    public void format() {
+        this.controller.format();
+    }
+
     /// Shows the bar that finds text. Text selected in a single line becomes the text to find.
     public void find() {
         this.controller.getFindView().show(false);

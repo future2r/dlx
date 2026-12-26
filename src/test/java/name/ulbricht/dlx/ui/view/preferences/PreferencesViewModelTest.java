@@ -18,9 +18,10 @@ import name.ulbricht.dlx.ui.scene.Theme;
 final class PreferencesViewModelTest {
 
     private static final List<Object> CHANGED = List.of(ProcessorSpeed.OFF, MemorySize.LARGE, Theme.DARK,
-            System.Logger.Level.ERROR);
+            System.Logger.Level.ERROR, true);
     private static final List<Object> DEFAULTS = List.of(UserPreferences.DEFAULT_PROCESSOR_SPEED,
-            UserPreferences.DEFAULT_MEMORY_SIZE, UserPreferences.DEFAULT_THEME, UserPreferences.DEFAULT_LOG_LEVEL);
+            UserPreferences.DEFAULT_MEMORY_SIZE, UserPreferences.DEFAULT_THEME, UserPreferences.DEFAULT_LOG_LEVEL,
+            false);
 
     private UserPreferences preferences;
     private PreferencesViewModel viewModel;
@@ -61,15 +62,16 @@ final class PreferencesViewModelTest {
         this.viewModel.selectedMemorySizeProperty().set(MemorySize.LARGE);
         this.viewModel.selectedThemeProperty().set(Theme.DARK);
         this.viewModel.selectedLogLevelProperty().set(System.Logger.Level.ERROR);
+        this.viewModel.formatOnSaveProperty().set(true);
     }
 
     private List<Object> stored() {
         return List.of(this.preferences.getProcessorSpeed(), this.preferences.getMemorySize(),
-                this.preferences.getTheme(), this.preferences.getLogLevel());
+                this.preferences.getTheme(), this.preferences.getLogLevel(), this.preferences.isFormatOnSave());
     }
 
     private static List<Object> selected(final PreferencesViewModel viewModel) {
         return List.of(viewModel.getSelectedProcessorSpeed(), viewModel.getSelectedMemorySize(),
-                viewModel.getSelectedTheme(), viewModel.getSelectedLogLevel());
+                viewModel.getSelectedTheme(), viewModel.getSelectedLogLevel(), viewModel.isFormatOnSave());
     }
 }
