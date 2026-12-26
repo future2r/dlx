@@ -206,6 +206,19 @@ final class MainControllerTest {
     }
 
     @Test
+    @DisplayName("an included file without a tab that another program changed updates the program")
+    void unopenedIncludeChangedOnDisk() throws Exception {
+        final var part = Files.writeString(this.dir.resolve("part.s"), ".text\ntrap 0\n");
+        final var window = open("main.s", ".include \"part.s\"\n");
+        Files.writeString(part, ".text\ntrap 1\ntrap 0\n");
+
+        FxToolkit.run(() -> window.controller().getEditorTabs().checkFiles());
+
+        MainWindow.waitUntil(() -> Boolean.valueOf(
+                editor(window).getViewModel().getParsedProgram().code().size() == 2));
+    }
+
+    @Test
     @DisplayName("compiling right after returning to the window uses the changed file")
     void compileDuringCheck() throws Exception {
         final var window = open("main.s", ".text\ntrap 0\n");

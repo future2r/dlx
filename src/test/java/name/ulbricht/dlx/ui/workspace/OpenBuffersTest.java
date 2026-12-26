@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -170,6 +172,108 @@ final class OpenBuffersTest {
         other.saveFile(this.part.getFile());
 
         assertEquals(3, this.main.getParsedProgram().code().size());
+    }
+
+    @Test
+    @DisplayName("a changed, deleted or created file that is included but not open updates the program")
+    void unopenedIncludeChanged() throws IOException {
+        this.buffers.remove(this.part);
+        final var file = this.part.getFile();
+
+        Files.writeString(file, ".text\ntrap 1\ntrap 2\n");
+        checkIncludes();
+        assertEquals(3, this.main.getParsedProgram().code().size());
+
+        Files.delete(file);
+        checkIncludes();
+        assertEquals(1, this.main.getDiagnostics().size());
+
+        Files.writeString(file, ".text\ntrap 1\n");
+        checkIncludes();
+        assertEquals(0, this.main.getDiagnostics().size());
+        assertEquals(2, this.main.getParsedProgram().code().size());
+    }
+
+    @Test
+    @DisplayName("an included file that becomes unreadable is reported until it can be read again")
+    void unopenedIncludeUnreadable() throws IOException {
+        this.buffers.remove(this.part);
+        Files.write(this.part.getFile(), new byte[] { (byte) 0xFC });
+        checkIncludes();
+        assertEquals(1, this.main.getDiagnostics().size());
+
+        final var parsed = this.main.getParsedProgram();
+        checkIncludes();
+        assertSame(parsed, this.main.getParsedProgram());
+
+        Files.writeString(this.part.getFile(), ".text\n");
+        checkIncludes();
+        assertEquals(0, this.main.getDiagnostics().size());
+    }
+
+    @Test
+    @DisplayName("a change in a file that an included file includes is noticed")
+    void nestedIncludeChanged() throws IOException {
+        this.buffers.remove(this.part);
+        final var nested = Files.writeString(this.dir.resolve("nested.s"), ".text\ntrap 1\n");
+        Files.writeString(this.part.getFile(), ".include \"nested.s\"\n");
+        checkIncludes();
+
+        Files.writeString(nested, ".text\ntrap 1\ntrap 2\n");
+        checkIncludes();
+
+        assertEquals(3, this.main.getParsedProgram().code().size());
+    }
+
+    @Test
+    @DisplayName("the compiled program is kept if no included file changed or the changed one is open")
+    void includesUnchanged() throws IOException {
+        this.main.compile();
+        Files.writeString(this.part.getFile(), ".text\n");
+        checkIncludes();
+        assertNotNull(this.main.getCompiledProgram());
+
+        this.buffers.remove(this.part);
+        this.main.compile();
+        checkIncludes();
+        assertNotNull(this.main.getCompiledProgram());
+    }
+
+    @Test
+    @DisplayName("included files that do not answer block nothing and are checked once more afterwards")
+    void slowIncludes() throws IOException {
+        this.buffers.remove(this.part);
+        final var waiting = new ArrayList<Runnable>();
+        Files.writeString(this.part.getFile(), ".text\ntrap 1\ntrap 2\n");
+        for (var i = 0; i < 3; i++) {
+            this.main.checkIncludes(waiting::add, Runnable::run);
+        }
+        assertEquals(1, waiting.size());
+
+        waiting.getFirst().run();
+        assertEquals(3, this.main.getParsedProgram().code().size());
+        assertEquals(2, waiting.size());
+        waiting.getLast().run();
+        assertEquals(2, waiting.size());
+    }
+
+    @Test
+    @DisplayName("a program that was compiled during the check is kept")
+    void compiledDuringCheck() throws IOException {
+        this.buffers.remove(this.part);
+        final var results = new ArrayList<Runnable>();
+        Files.writeString(this.part.getFile(), ".text\ntrap 1\ntrap 2\n");
+        this.main.checkIncludes(Runnable::run, results::add);
+        Files.writeString(this.part.getFile(), ".text\n");
+        this.main.compile();
+
+        results.getFirst().run();
+
+        assertNotNull(this.main.getCompiledProgram());
+    }
+
+    private void checkIncludes() {
+        this.main.checkIncludes(Runnable::run, Runnable::run);
     }
 
     private EditorViewModel editor(final String fileName, final String source) throws IOException {

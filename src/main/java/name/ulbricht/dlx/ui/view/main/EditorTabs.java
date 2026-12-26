@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 
@@ -130,11 +131,15 @@ final class EditorTabs implements FolderActions {
         return this.unmodifiableSourceOrigins;
     }
 
-    /// Looks whether other programs changed the files of the open editors. Every file is read by a
-    /// thread of its own, so that one on a drive without a connection blocks nothing else.
+    /// Looks whether other programs changed the files of the open editors or the files they include.
+    /// The file of every editor and its included files are read by threads of their own, so that one
+    /// on a drive without a connection blocks no other editor.
     void checkFiles() {
-        getEditors().forEach(editorView -> editorView.getViewModel().checkFile(
-                task -> Thread.ofPlatform().daemon().name("file-checker").start(task), ViewServices.uiExecutor()));
+        final Executor reader = task -> Thread.ofPlatform().daemon().name("file-checker").start(task);
+        getEditors().stream().map(EditorView::getViewModel).forEach(editor -> {
+            editor.checkFile(reader, ViewServices.uiExecutor());
+            editor.checkIncludes(reader, ViewServices.uiExecutor());
+        });
     }
 
     /// Waits for the running checks of the files that the program of the active editor consists of,

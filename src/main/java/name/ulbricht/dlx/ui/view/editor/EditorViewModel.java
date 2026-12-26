@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -114,6 +115,8 @@ public final class EditorViewModel implements SourceOrigin {
             FXCollections.unmodifiableObservableList(this.modifiableIncludedOrigins));
 
     private BufferProvider bufferProvider = BufferProvider.NONE;
+    private final IncludeCheck includeCheck = new IncludeCheck(
+            path -> this.bufferProvider.sourceFor(path).isPresent(), this::refresh);
 
     /// Creates a new editor view model instance. The buffer provider defaults
     /// to [BufferProvider#NONE]; callers that want cross-tab live-buffer
@@ -282,11 +285,13 @@ public final class EditorViewModel implements SourceOrigin {
         if (src == null) {
             this.parsedProgram.set(null);
             this.modifiableIncludedOrigins.clear();
+            this.includeCheck.setFiles(Map.of());
             return;
         }
 
         final var linked = new Linker().link(this.programId, getFile(), src, this.bufferProvider);
         this.modifiableDiagnostics.addAll(linked.diagnostics());
+        this.includeCheck.setFiles(linked.includedFiles());
         rebuildIncludedOrigins(linked);
 
         final var parsed = new Parser().parse(linked);
@@ -379,6 +384,15 @@ public final class EditorViewModel implements SourceOrigin {
             started.reading().run();
             uiExecutor.execute(() -> evaluate(started));
         });
+    }
+
+    /// Looks whether another program changed, deleted or created files that this program includes
+    /// and that are not open in an editor. If so, the program is linked again.
+    ///
+    /// @param reader     runs the reading of the files, which can take a long time
+    /// @param uiExecutor runs the changes of this view model
+    public void checkIncludes(final Executor reader, final Executor uiExecutor) {
+        this.includeCheck.start(reader, uiExecutor);
     }
 
     /// Waits for a running check of the file and applies its result, so that the next action uses

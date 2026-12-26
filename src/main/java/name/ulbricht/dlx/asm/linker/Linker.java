@@ -8,10 +8,12 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -100,7 +102,7 @@ public final class Linker {
         }
 
         return new LinkedProgram(masterId, state.unitOrder(), state.outputLines, state.outputSourceIds,
-                state.diagnostics);
+                state.includedFiles, state.diagnostics);
     }
 
     /// Walks every line of a unit, splicing regular lines into the output and
@@ -176,6 +178,7 @@ public final class Linker {
         final var canonical = SourceFile.canonicalPath(resolved);
         // An open editor still has the text of a deleted file
         if (!Files.exists(canonical) && state.buffers.sourceFor(canonical).isEmpty()) {
+            state.includedFiles.put(canonical, Optional.empty());
             state.diagnostics.add(linkerError(inc.directive(), parent.id(),
                     "Cannot find include file: " + resolved, canonical));
             return null;
@@ -200,6 +203,7 @@ public final class Linker {
         }
 
         final var childSource = readSource(canonical, inc, parent, state);
+        state.includedFiles.put(canonical, Optional.ofNullable(childSource));
         if (childSource == null) {
             return null;
         }
@@ -275,6 +279,7 @@ public final class Linker {
         private final Set<Path> stack = new HashSet<>();
         private final List<List<Token>> outputLines = new ArrayList<>();
         private final List<UUID> outputSourceIds = new ArrayList<>();
+        private final Map<Path, Optional<String>> includedFiles = new HashMap<>();
         private final List<Diagnostic> diagnostics = new ArrayList<>();
 
         State(final BufferProvider buffers) {

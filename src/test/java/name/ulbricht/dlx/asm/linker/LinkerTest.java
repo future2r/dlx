@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -332,6 +333,18 @@ final class LinkerTest {
             assertNotNull(masterUnit);
             assertNull(masterUnit.path());
         }
+    }
+
+    @Test
+    @DisplayName("every included file is listed with its source, a missing one without")
+    void includedFiles(@TempDir final Path dir) throws IOException {
+        final var part = Files.writeString(dir.resolve("part.s"), ".include \"missing.s\"\n").toRealPath();
+
+        final var linked = new Linker().link(UUID.randomUUID(), dir.resolve("main.s"),
+                ".include \"part.s\"\n.include \"part.s\"\n", BufferProvider.NONE);
+
+        assertEquals(Map.of(part, Optional.of(".include \"missing.s\"\n"),
+                part.resolveSibling("missing.s"), Optional.empty()), linked.includedFiles());
     }
 
     private static void assertNoErrors(final LinkedProgram linked) {
