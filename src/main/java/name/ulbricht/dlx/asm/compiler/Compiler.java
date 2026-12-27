@@ -40,6 +40,10 @@ import name.ulbricht.dlx.util.TextPosition;
 /// `lhi`, `ori`, `andi`, `xori` and `trap`, whose field has no sign.
 public final class Compiler {
 
+    /// A resolved memory operand.
+    private record MemoryAddress(int offset, int baseReg) {
+    }
+
     /// The instructions whose field has no sign. They can work with the upper or the lower
     /// half of an address.
     private static final Set<String> UNSIGNED_FIELD_INSTRUCTIONS = Set.of(Instruction.LHI.mnemonic(),
@@ -105,46 +109,38 @@ public final class Compiler {
         this.diagnostics.clear();
         this.symbols.clear();
 
-        // --- Pass 1: measure sizes and collect labels ---
-        // Code labels start at 0 (code is first in memory).
-        // Data labels start at codeSize (data follows code).
+        // The size of the program and all labels must be known before the first instruction is encoded
+        final var program = new byte[collectLabels(parsed)];
 
-        final var codeSize = parsed.code().size() * 4;
-
-        var codeAddr = 0;
+        var address = 0;
         for (final var instr : parsed.code()) {
-            registerLabel(instr.label(), codeAddr);
-            codeAddr += 4;
-        }
-
-        var dataAddr = codeSize;
-        for (final var decl : parsed.data()) {
-            registerLabel(decl.label(), dataAddr);
-            dataAddr = advanceDataAddress(dataAddr, decl);
-        }
-
-        // --- Pass 2: emit bytes ---
-
-        final var program = new byte[dataAddr];
-
-        var instrAddr = 0;
-        for (final var instr : parsed.code()) {
-            final var word = encodeInstruction(instr, instrAddr);
-            emitWord(program, instrAddr, word);
-            instrAddr += 4;
+            emitWord(program, address, encodeInstruction(instr, address));
+            address += 4;
         }
 
         return program;
     }
 
+    /// Determines the addresses of all labels. The code starts at 0, and the data follows it.
+    ///
+    /// @return the size of the program in bytes
+    private int collectLabels(final ParsedProgram parsed) {
+        var address = 0;
+        for (final var instr : parsed.code()) {
+            registerLabel(instr.label(), address);
+            address += 4;
+        }
+        for (final var decl : parsed.data()) {
+            registerLabel(decl.label(), address);
+            address = advanceDataAddress(address, decl);
+        }
+        return address;
+    }
+
     private void registerLabel(final LabelDefinition label, final int address) {
-        if (label != null) {
-            if (this.symbols.containsKey(label.name())) {
-                addDiagnostic(Diagnostic.Severity.ERROR, "Duplicate label '" + label.name() + "'", label.sourceId(),
-                        label.pos());
-            } else {
-                this.symbols.put(label.name(), Integer.valueOf(address));
-            }
+        if (label != null && this.symbols.putIfAbsent(label.name(), Integer.valueOf(address)) != null) {
+            addDiagnostic(Diagnostic.Severity.ERROR, "Duplicate label '" + label.name() + "'", label.sourceId(),
+                    label.pos());
         }
     }
 
@@ -283,7 +279,7 @@ public final class Compiler {
         if (rd < 0 || mem == null) {
             return 0;
         }
-        return encodeI(opcode.code(), mem[1], rd, mem[0]);
+        return encodeI(opcode.code(), mem.baseReg(), rd, mem.offset());
     }
 
     private int encodeIStore(final ParsedInstruction instr, final OperationCode opcode) {
@@ -295,7 +291,7 @@ public final class Compiler {
         if (mem == null || dataReg < 0) {
             return 0;
         }
-        return encodeI(opcode.code(), mem[1], dataReg, mem[0]);
+        return encodeI(opcode.code(), mem.baseReg(), dataReg, mem.offset());
     }
 
     private int encodeIBranch(final ParsedInstruction instr, final OperationCode opcode, final int addr) {
@@ -397,18 +393,17 @@ public final class Compiler {
         return 0;
     }
 
-    /// Resolves a memory operand at the given index. Returns `[offset, baseReg]` or
-    /// `null` on error.
-    private int[] resolveMemory(final ParsedInstruction instr, final int index) {
+    /// Resolves a memory operand at the given index. Returns `null` on error.
+    private MemoryAddress resolveMemory(final ParsedInstruction instr, final int index) {
         final var op = instr.operands().get(index);
         if (op instanceof final MemoryOperand mem) {
             checkImmediate(instr, mem.offset(), mem.hexadecimal(), mem.pos());
-            return new int[] { mem.offset(), mem.baseReg() };
+            return new MemoryAddress(mem.offset(), mem.baseReg());
         }
         if (op instanceof final LabelMemoryOperand labelMem) {
             final var addr = resolveLabel(instr, labelMem.offsetLabel(), labelMem.pos());
             checkLabelAddress(instr, labelMem.offsetLabel(), addr, labelMem.pos());
-            return new int[] { addr, labelMem.baseReg() };
+            return new MemoryAddress(addr, labelMem.baseReg());
         }
         addError("Expected memory operand", instr, op.pos());
         return null;

@@ -41,16 +41,12 @@ final class WriteBackStage {
     static void execute(final MemWbLatch memWb, final Registers regs) {
         requireNonNull(memWb, "memWb must not be null");
         requireNonNull(regs, "regs must not be null");
-        // Skip silently if this instruction does not write a register.
+
         if (!memWb.ctrl().regWrite()) {
             return;
         }
 
-        // Choose between the memory-load value and the ALU result.
         final var value = memWb.ctrl().memToReg() ? memWb.memData() : memWb.aluResult();
-
-        // Write to the destination register (R0 writes are suppressed by
-        // Registers itself).
         regs.write(memWb.rd(), value);
     }
 }

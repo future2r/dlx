@@ -50,12 +50,10 @@ final class InstructionFetchStage {
     ///                                  not word-aligned
     static IfIdLatch execute(final int pc, final Memory memory) {
         requireNonNull(memory, "memory must not be null");
+
         if (pc == memory.size() || pc == memory.size() + 4) {
             return IfIdLatch.BUBBLE;
         }
-        // Read the 32-bit instruction word at the current PC address.
-        final var word = memory.loadWord(pc);
-        // Bundle the PC and the word into the latch for the ID stage.
-        return new IfIdLatch(pc, word);
+        return new IfIdLatch(pc, memory.loadWord(pc));
     }
 }

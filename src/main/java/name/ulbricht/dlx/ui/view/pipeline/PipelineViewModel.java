@@ -326,8 +326,8 @@ public final class PipelineViewModel {
             this.ifWord.set("");
         } else {
             this.ifInstruction.set(InstructionFormatter.format(ifId.instructionWord()));
-            this.ifPc.set("0x%08X".formatted(Integer.valueOf(ifId.pc())));
-            this.ifWord.set("0x%08X".formatted(Integer.valueOf(ifId.instructionWord())));
+            this.ifPc.set(hexadecimal(ifId.pc()));
+            this.ifWord.set(hexadecimal(ifId.instructionWord()));
         }
     }
 
@@ -339,9 +339,9 @@ public final class PipelineViewModel {
             this.idRd.set("");
         } else {
             this.idInstruction.set(describeFromControl(idEx.ctrl()));
-            this.idRs1.set("R%d = 0x%08X".formatted(Integer.valueOf(idEx.rs1()), Integer.valueOf(idEx.rs1Val())));
-            this.idRs2.set("R%d = 0x%08X".formatted(Integer.valueOf(idEx.rs2()), Integer.valueOf(idEx.rs2Val())));
-            this.idRd.set("R%d".formatted(Integer.valueOf(idEx.rd())));
+            this.idRs1.set(register(idEx.rs1()) + " = " + hexadecimal(idEx.rs1Val()));
+            this.idRs2.set(register(idEx.rs2()) + " = " + hexadecimal(idEx.rs2Val()));
+            this.idRd.set(register(idEx.rd()));
         }
     }
 
@@ -352,8 +352,8 @@ public final class PipelineViewModel {
             this.exRd.set("");
         } else {
             this.exInstruction.set(describeFromControl(exMem.ctrl()));
-            this.exAluResult.set("0x%08X".formatted(Integer.valueOf(exMem.aluResult())));
-            this.exRd.set("R%d".formatted(Integer.valueOf(exMem.rd())));
+            this.exAluResult.set(hexadecimal(exMem.aluResult()));
+            this.exRd.set(register(exMem.rd()));
         }
     }
 
@@ -365,8 +365,8 @@ public final class PipelineViewModel {
         } else {
             final var result = memWb.ctrl().memToReg() ? memWb.memData() : memWb.aluResult();
             this.wbInstruction.set(describeFromControl(memWb.ctrl()));
-            this.wbResult.set("0x%08X".formatted(Integer.valueOf(result)));
-            this.wbRd.set("R%d".formatted(Integer.valueOf(memWb.rd())));
+            this.wbResult.set(hexadecimal(result));
+            this.wbRd.set(register(memWb.rd()));
         }
     }
 
@@ -379,14 +379,18 @@ public final class PipelineViewModel {
             this.memRd.set("");
         } else {
             this.memInstruction.set(describeFromControl(memWb.ctrl()));
-            this.memAluResult.set("0x%08X".formatted(Integer.valueOf(memWb.aluResult())));
-            if (memWb.ctrl().memory().memRead()) {
-                this.memData.set("0x%08X".formatted(Integer.valueOf(memWb.memData())));
-            } else {
-                this.memData.set("");
-            }
-            this.memRd.set("R%d".formatted(Integer.valueOf(memWb.rd())));
+            this.memAluResult.set(hexadecimal(memWb.aluResult()));
+            this.memData.set(memWb.ctrl().memory().memRead() ? hexadecimal(memWb.memData()) : "");
+            this.memRd.set(register(memWb.rd()));
         }
+    }
+
+    private static String register(final int index) {
+        return "R" + index;
+    }
+
+    private static String hexadecimal(final int value) {
+        return "0x%08X".formatted(Integer.valueOf(value));
     }
 
     /// Derives a short instruction description from control signals. This is used
@@ -399,16 +403,10 @@ public final class PipelineViewModel {
 
         final var flow = ctrl.flow();
         if (flow.jump()) {
-            if (flow.jalLink() && flow.jumpReg()) {
-                return "JALR";
-            }
-            if (flow.jalLink()) {
-                return "JAL";
-            }
             if (flow.jumpReg()) {
-                return "JR";
+                return flow.jalLink() ? "JALR" : "JR";
             }
-            return "J";
+            return flow.jalLink() ? "JAL" : "J";
         }
         if (flow.branch()) {
             return flow.branchNotZero() ? "BNEZ" : "BEQZ";

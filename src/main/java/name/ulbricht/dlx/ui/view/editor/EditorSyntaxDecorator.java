@@ -136,49 +136,36 @@ final class EditorSyntaxDecorator implements SyntaxDecorator {
 
     @Override
     public RichParagraph createRichParagraph(final CodeTextModel model, final int index) {
-        final var builder = RichParagraph.builder();
-
-        // get the text of the line
         final var line = model.getPlainText(index);
-
-        // Use the lexer in highlighting mode to get the tokens of the line
         final var tokens = tokenize(line, index);
 
-        // Handle all the tokens
+        final var builder = RichParagraph.builder();
         for (final var token : tokens) {
-
-            final var style = switch (token) {
-                case InstructionToken _ -> "code-instruction";
-                case RegisterToken _ -> "code-register";
-                case IntLiteralToken _ -> "code-int";
-                case StringLiteralToken _ -> "code-string";
-                case DirectiveToken _ -> "code-directive";
-                case LabelDefinitionToken _ -> "code-label-definition";
-                case LabelReferenceToken _ -> "code-label-reference";
-                case CommentToken _ -> "code-comment";
-                case CommaToken _ -> "code-comma";
-                case LeftParenToken _ -> "code-paren";
-                case RightParenToken _ -> "code-paren";
-                case UnknownToken _ -> "code-unknown";
-                case EOLToken _ -> null; // do not add EOL tokens
-                default -> "code-default";
-            };
-
-            if (style != null) {
-                // get the raw text from the token
-                final var text = token.raw();
-
-                // Add the text with its style to the builder
-                builder.addWithStyleNames(text, style);
+            if (!(token instanceof EOLToken)) {
+                builder.addWithStyleNames(token.raw(), styleOf(token));
             }
         }
-
         for (final var mark : marks(index, line, tokens)) {
             builder.addWavyUnderline(mark.start(), mark.length(), mark.style());
         }
-
-        // build the rich paragraph
         return builder.build();
+    }
+
+    private static String styleOf(final Token token) {
+        return switch (token) {
+            case InstructionToken _ -> "code-instruction";
+            case RegisterToken _ -> "code-register";
+            case IntLiteralToken _ -> "code-int";
+            case StringLiteralToken _ -> "code-string";
+            case DirectiveToken _ -> "code-directive";
+            case LabelDefinitionToken _ -> "code-label-definition";
+            case LabelReferenceToken _ -> "code-label-reference";
+            case CommentToken _ -> "code-comment";
+            case CommaToken _ -> "code-comma";
+            case LeftParenToken _, RightParenToken _ -> "code-paren";
+            case UnknownToken _ -> "code-unknown";
+            default -> "code-default";
+        };
     }
 
     @Override

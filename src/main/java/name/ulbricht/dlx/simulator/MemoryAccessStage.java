@@ -4,6 +4,8 @@ import static java.util.Objects.requireNonNull;
 
 import java.util.Objects;
 
+import name.ulbricht.dlx.simulator.ControlSignals.MemoryControl;
+
 /// **MEM** (Memory Access) stage.
 ///
 /// This is the fourth of the five pipeline stages. It interacts with the data
@@ -46,37 +48,36 @@ final class MemoryAccessStage {
     static MemWbLatch execute(final ExMemLatch exMem, final Memory memory) {
         requireNonNull(exMem, "exMem must not be null");
         requireNonNull(memory, "memory must not be null");
-        final var ctrl = exMem.ctrl();
-        final var memoryCtrl = ctrl.memory();
-        // The ALU result carries the effective byte address for loads/stores.
-        final var addr = exMem.aluResult();
-        // memData defaults to 0; reassigned only for load instructions.
-        var memData = 0;
 
+        final var memoryCtrl = exMem.ctrl().memory();
+        final var address = exMem.aluResult();
+
+        var memData = 0;
         if (memoryCtrl.memRead()) {
-            // Load: read from memory and select sign- or zero-extension.
-            memData = switch (memoryCtrl.memWidth()) {
-                case BYTE -> memoryCtrl.memUnsigned()
-                        ? memory.loadByteU(addr) // LBU: zero-extend
-                        : memory.loadByte(addr); // LB: sign-extend
-                case HALF -> memoryCtrl.memUnsigned()
-                        ? memory.loadHalfWordU(addr) // LHU: zero-extend
-                        : memory.loadHalfWord(addr); // LH: sign-extend
-                case WORD -> memory.loadWord(addr); // LW: always full 32 bits
-            };
+            memData = load(memoryCtrl, address, memory);
         } else if (memoryCtrl.memWrite()) {
-            // Store: write the store-data value (carried through from EX) to memory.
-            switch (memoryCtrl.memWidth()) {
-                case BYTE -> memory.storeByte(addr, exMem.rs2Val());
-                case HALF -> memory.storeHalfWord(addr, exMem.rs2Val());
-                case WORD -> memory.storeWord(addr, exMem.rs2Val());
-                default -> throw new IllegalStateException(Objects.toString(memoryCtrl.memWidth()));
-            }
-            // memData remains 0; regWrite is false for stores so WB ignores it.
+            store(memoryCtrl, address, exMem.rs2Val(), memory);
         }
 
-        // Propagate the ALU result and control signals into the MEM/WB latch.
-        // For loads: memData contains the value to write; for others: unused.
-        return new MemWbLatch(ctrl, exMem.aluResult(), memData, exMem.rd(), exMem.immediate());
+        return new MemWbLatch(exMem.ctrl(), exMem.aluResult(), memData, exMem.rd(), exMem.immediate());
+    }
+
+    private static int load(final MemoryControl memoryCtrl, final int address, final Memory memory) {
+        final var unsigned = memoryCtrl.memUnsigned();
+        return switch (memoryCtrl.memWidth()) {
+            case BYTE -> unsigned ? memory.loadByteU(address) : memory.loadByte(address);
+            case HALF -> unsigned ? memory.loadHalfWordU(address) : memory.loadHalfWord(address);
+            case WORD -> memory.loadWord(address);
+        };
+    }
+
+    private static void store(final MemoryControl memoryCtrl, final int address, final int value,
+            final Memory memory) {
+        switch (memoryCtrl.memWidth()) {
+            case BYTE -> memory.storeByte(address, value);
+            case HALF -> memory.storeHalfWord(address, value);
+            case WORD -> memory.storeWord(address, value);
+            default -> throw new IllegalStateException(Objects.toString(memoryCtrl.memWidth()));
+        }
     }
 }

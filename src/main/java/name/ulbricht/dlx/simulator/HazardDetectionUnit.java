@@ -57,26 +57,18 @@ final class HazardDetectionUnit {
     static boolean detectLoadUseHazard(final IdExLatch idEx, final IfIdLatch ifId) {
         requireNonNull(idEx, "idEx must not be null");
         requireNonNull(ifId, "ifId must not be null");
-        // Condition 1: the instruction in EX must be a load.
-        if (!idEx.ctrl().memory().memRead()) {
+
+        final var isLoad = idEx.ctrl().memory().memRead();
+        if (!isLoad || idEx.rd() == 0) {
             return false;
         }
 
-        // Condition 2: a load to R0 can never cause a hazard.
-        if (idEx.rd() == 0) {
-            return false;
-        }
-
-        // Extract the register indices from the raw instruction word in the
-        // IF/ID latch. We do this instead of using decoded fields because
-        // InstructionDecodeStage has not yet run for this word this cycle.
+        // The raw word is examined, because the ID stage has not yet decoded it in this cycle.
         final var word = ifId.instructionWord();
         final var opcode = word >>> 26;
         final var rs1 = (word >>> 21) & 0x1F;
         final var rs2 = (word >>> 16) & 0x1F;
 
-        // Condition 3: the load's destination conflicts with a source of the
-        // next instruction.
         return readsRs1(opcode) && idEx.rd() == rs1
                 || readsRs2(opcode) && idEx.rd() == rs2;
     }

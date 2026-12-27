@@ -91,32 +91,7 @@ final class Forwarding {
         FROM_MEM_WB
     }
 
-    /// Returns the forwarding selector for **operand A** (the value of `rs1`).
-    ///
-    /// @param rs1   the source register index read by the EX-stage instruction
-    /// @param exMem the current EX/MEM latch (result from the preceding instruction)
-    /// @param memWb the current MEM/WB latch (result from two instructions ago)
-    /// @return the forwarding decision for operand A
-    static Forward selectA(final int rs1, final ExMemLatch exMem, final MemWbLatch memWb) {
-        requireNonNull(exMem, "exMem must not be null");
-        requireNonNull(memWb, "memWb must not be null");
-        return select(rs1, exMem, memWb);
-    }
-
-    /// Returns the forwarding selector for **operand B** (the value of `rs2` or the
-    /// store-data register for store instructions).
-    ///
-    /// @param rs2   the source register index read by the EX-stage instruction
-    /// @param exMem the current EX/MEM latch
-    /// @param memWb the current MEM/WB latch
-    /// @return the forwarding decision for operand B
-    static Forward selectB(final int rs2, final ExMemLatch exMem, final MemWbLatch memWb) {
-        requireNonNull(exMem, "exMem must not be null");
-        requireNonNull(memWb, "memWb must not be null");
-        return select(rs2, exMem, memWb);
-    }
-
-    /// Common implementation shared by [#selectA] and [#selectB].
+    /// Selects the source of a register value that the EX stage needs.
     ///
     /// Priority order:
     /// 1. R0 is never forwarded - always [Forward#NONE].
@@ -124,30 +99,23 @@ final class Forwarding {
     /// 3. MEM/WB forwarding if the WB-stage instruction writes `reg`.
     /// 4. [Forward#NONE] if no producer is found.
     ///
-    /// @param reg   the register index to check
-    /// @param exMem the EX/MEM latch
-    /// @param memWb the MEM/WB latch
+    /// @param reg   the source register index read by the EX-stage instruction
+    /// @param exMem the current EX/MEM latch (result from the preceding instruction)
+    /// @param memWb the current MEM/WB latch (result from two instructions ago)
     /// @return the appropriate [Forward] constant
-    private static Forward select(final int reg, final ExMemLatch exMem, final MemWbLatch memWb) {
-        // R0 is hardwired to zero - no forwarding needed or valid.
+    static Forward select(final int reg, final ExMemLatch exMem, final MemWbLatch memWb) {
+        requireNonNull(exMem, "exMem must not be null");
+        requireNonNull(memWb, "memWb must not be null");
+
         if (reg == 0) {
             return Forward.NONE;
         }
-
-        // EX/MEM path: the instruction in MEM writes to `reg` and has a
-        // result ready in the EX/MEM latch.
         if (exMem.ctrl().regWrite() && exMem.rd() == reg) {
             return Forward.FROM_EX_MEM;
         }
-
-        // MEM/WB path: the instruction in WB writes to `reg`. The value is
-        // either the ALU result or the memory data (for loads) - the EX stage
-        // chooses between them when it applies the forwarded value.
         if (memWb.ctrl().regWrite() && memWb.rd() == reg) {
             return Forward.FROM_MEM_WB;
         }
-
-        // No active forwarding path - use the register-file value from ID.
         return Forward.NONE;
     }
 }

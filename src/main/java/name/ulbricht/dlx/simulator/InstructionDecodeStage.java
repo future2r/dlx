@@ -35,6 +35,9 @@ import static java.util.Objects.requireNonNull;
 /// performing a full decode, avoiding unnecessary table lookups.
 final class InstructionDecodeStage {
 
+    /// `JAL` and `JALR` implicitly write the return address to R31.
+    private static final int LINK_REGISTER = 31;
+
     /// Private constructor - this class is not instantiable.
     private InstructionDecodeStage() {
     }
@@ -48,76 +51,57 @@ final class InstructionDecodeStage {
         requireNonNull(ifId, "ifId must not be null");
         requireNonNull(regs, "regs must not be null");
 
-        // An all-zero word is the NOP encoding.
-        // Return a bubble immediately to avoid an unnecessary decode round-trip.
         if (ifId.instructionWord() == 0) {
             return IdExLatch.BUBBLE;
         }
 
-        // Full decode: map the raw word to a typed Instruction value.
         final var instr = InstructionDecoder.decode(ifId.instructionWord());
-
-        // Ask the control unit for the full set of pipeline control signals.
         final var ctrl = ControlUnit.decode(instr);
 
         return switch (instr) {
-
-            // -----------------------------------------------------------------
-            // R-format: two register source operands, one destination
-            // -----------------------------------------------------------------
-            case final RegisterInstruction r -> {
-                final var rs1Val = regs.read(r.rs1());
-                final var rs2Val = regs.read(r.rs2());
-                // Immediate is not used by R-format instructions; pass 0.
-                yield new IdExLatch(ifId.pc(), ctrl, rs1Val, rs2Val, 0,
-                        r.rs1(), r.rs2(), r.rd());
-            }
-
-            // -----------------------------------------------------------------
-            // I-format: one register source + sign-extended immediate;
-            // store instructions also have a data-source register in the rd field
-            // -----------------------------------------------------------------
-            case final ImmediateInstruction i -> {
-                // Logical immediates (ANDI, ORI, XORI) are zero-extended per DLX spec.
-                // All other I-format immediates are sign-extended.
-                final var imm = switch (i.opcode()) {
-                    case ANDI, ORI, XORI -> i.immediate() & 0xFFFF;
-                    default -> i.immediate();
-                };
-                // Only real source registers are read, as reads are reported to listeners.
-                final var rs1Val = readsRs1(i.opcode()) ? regs.read(i.rs1()) : 0;
-
-                // For stores the 'rd' field of the instruction word holds the
-                // data-source register index (not a destination). We map it to
-                // rs2 so the forwarding unit sees it correctly.
-                final var rs2Idx = OperationCode.isStore(i.opcode().code()) ? i.rd() : 0;
-                final var rs2Val = OperationCode.isStore(i.opcode().code()) ? regs.read(rs2Idx) : 0;
-
-                // Determine the write-back destination register.
-                final var rdIdx = destinationReg(i, ctrl);
-
-                yield new IdExLatch(ifId.pc(), ctrl, rs1Val, rs2Val, imm,
-                        i.rs1(), rs2Idx, rdIdx);
-            }
-
-            // -----------------------------------------------------------------
-            // J-format: no register operands; only a 26-bit signed distance
-            // -----------------------------------------------------------------
-            case final JumpInstruction j -> {
-                // JAL / JALR implicitly write to R31 (the link register).
-                // All other J-format instructions (plain J) do not write.
-                final var rdIdx = ctrl.flow().jalLink() ? 31 : 0;
-                // No register values to read; pass the sign-extended distance
-                // as the immediate.
-                yield new IdExLatch(ifId.pc(), ctrl, 0, 0, j.distance(),
-                        0, 0, rdIdx);
-            }
+            case final RegisterInstruction r -> latchRegister(ifId.pc(), r, ctrl, regs);
+            case final ImmediateInstruction i -> latchImmediate(ifId.pc(), i, ctrl, regs);
+            case final JumpInstruction j -> latchJump(ifId.pc(), j, ctrl);
         };
     }
 
-    // -------------------------------------------------------------------------
-    // Private helpers
-    // -------------------------------------------------------------------------
+    /// R-format: two source registers, one destination, no immediate.
+    private static IdExLatch latchRegister(final int pc, final RegisterInstruction r, final ControlSignals ctrl,
+            final Registers regs) {
+        final var rs1Val = regs.read(r.rs1());
+        final var rs2Val = regs.read(r.rs2());
+        return new IdExLatch(pc, ctrl, rs1Val, rs2Val, 0, r.rs1(), r.rs2(), r.rd());
+    }
+
+    /// I-format: one source register and an immediate; stores also have a data source register.
+    private static IdExLatch latchImmediate(final int pc, final ImmediateInstruction i, final ControlSignals ctrl,
+            final Registers regs) {
+        // Only real source registers are read, as reads are reported to listeners.
+        final var rs1Val = readsRs1(i.opcode()) ? regs.read(i.rs1()) : 0;
+
+        // The data source of a store is in the `rd` field. It is passed on as rs2, so that the
+        // forwarding unit sees it as a source.
+        final var isStore = OperationCode.isStore(i.opcode().code());
+        final var rs2 = isStore ? i.rd() : 0;
+        final var rs2Val = isStore ? regs.read(rs2) : 0;
+
+        return new IdExLatch(pc, ctrl, rs1Val, rs2Val, extendImmediate(i), i.rs1(), rs2, destinationReg(i, ctrl));
+    }
+
+    /// J-format: no source registers; the distance is passed on as the immediate.
+    private static IdExLatch latchJump(final int pc, final JumpInstruction j, final ControlSignals ctrl) {
+        final var rd = ctrl.flow().jalLink() ? LINK_REGISTER : 0;
+        return new IdExLatch(pc, ctrl, 0, 0, j.distance(), 0, 0, rd);
+    }
+
+    /// {@return the immediate extended to 32 bits} Logical instructions zero-extend it, all others
+    /// sign-extend it.
+    private static int extendImmediate(final ImmediateInstruction i) {
+        return switch (i.opcode()) {
+            case ANDI, ORI, XORI -> i.immediate() & 0xFFFF;
+            default -> i.immediate();
+        };
+    }
 
     /// {@return whether the I-format instruction has a source register in `rs1`} `LHI`
     /// and `TRAP` only use their immediate.
@@ -125,24 +109,11 @@ final class InstructionDecodeStage {
         return opcode != OperationCode.LHI && opcode != OperationCode.TRAP;
     }
 
-    /// Resolves the destination register index for an I-format instruction.
-    ///
-    /// - Returns `0` when the instruction does not write a register
-    ///   (`ctrl.regWrite() == false`).
-    /// - Returns `31` for JALR (`ctrl.flow().jalLink() == true`), which implicitly
-    ///   targets R31 regardless of the `rd` bit field.
-    /// - Otherwise returns `i.rd()` directly.
-    ///
-    /// @param i    the decoded I-format instruction
-    /// @param ctrl the control signals already generated for that instruction
-    /// @return the destination register index (0 = no write-back)
+    /// {@return the register an I-format instruction writes, or 0 if it writes none}
     private static int destinationReg(final ImmediateInstruction i, final ControlSignals ctrl) {
         if (!ctrl.regWrite()) {
-            return 0; // store / branch / JR / trap
+            return 0;
         }
-        if (ctrl.flow().jalLink()) {
-            return 31; // JALR implicitly links to R31
-        }
-        return i.rd();
+        return ctrl.flow().jalLink() ? LINK_REGISTER : i.rd();
     }
 }

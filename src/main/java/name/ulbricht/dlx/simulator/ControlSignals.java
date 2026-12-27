@@ -69,21 +69,34 @@ public record ControlSignals(
         /// Shared instance for instructions that do not affect control flow.
         public static final FlowControl NONE = new FlowControl(false, false, false, false, false);
 
-        /// Creates control for a conditional branch instruction.
-        ///
-        /// @param branchNotZero `true` for BNEZ, `false` for BEQZ
-        /// @return the configured flow control block
-        public static FlowControl branch(final boolean branchNotZero) {
-            return new FlowControl(true, branchNotZero, false, false, false);
+        /// {@return the flow control of `BEQZ`: branch if rs1 is zero}
+        static FlowControl branchIfZero() {
+            return new FlowControl(true, false, false, false, false);
         }
 
-        /// Creates control for an unconditional jump instruction.
-        ///
-        /// @param jumpReg `true` when the target address comes from rs1
-        /// @param jalLink `true` when the instruction writes `PC + 4` to R31
-        /// @return the configured flow control block
-        public static FlowControl jump(final boolean jumpReg, final boolean jalLink) {
-            return new FlowControl(false, false, true, jumpReg, jalLink);
+        /// {@return the flow control of `BNEZ`: branch if rs1 is not zero}
+        static FlowControl branchIfNotZero() {
+            return new FlowControl(true, true, false, false, false);
+        }
+
+        /// {@return the flow control of `J`: jump to a PC-relative target}
+        static FlowControl jumpRelative() {
+            return new FlowControl(false, false, true, false, false);
+        }
+
+        /// {@return the flow control of `JAL`: jump to a PC-relative target and write R31}
+        static FlowControl jumpAndLink() {
+            return new FlowControl(false, false, true, false, true);
+        }
+
+        /// {@return the flow control of `JR`: jump to the address in rs1}
+        static FlowControl jumpRegister() {
+            return new FlowControl(false, false, true, true, false);
+        }
+
+        /// {@return the flow control of `JALR`: jump to the address in rs1 and write R31}
+        static FlowControl jumpAndLinkRegister() {
+            return new FlowControl(false, false, true, true, true);
         }
     }
 
@@ -100,6 +113,27 @@ public record ControlSignals(
 
         /// Shared default used when no special ALU configuration is needed.
         public static final AluControl DEFAULT = new AluControl(false, false, Operation.ADD);
+
+        /// Creates control for an operation on rs1 and rs2.
+        ///
+        /// @param aluOp the ALU operation to execute
+        /// @return the configured ALU control block
+        static AluControl registerOperand(final Operation aluOp) {
+            return new AluControl(false, false, aluOp);
+        }
+
+        /// Creates control for an operation on rs1 and the immediate.
+        ///
+        /// @param aluOp the ALU operation to execute
+        /// @return the configured ALU control block
+        static AluControl immediateOperand(final Operation aluOp) {
+            return new AluControl(true, false, aluOp);
+        }
+
+        /// {@return the ALU control of `LHI`: pass on the immediate, shifted left by 16 bits}
+        static AluControl highImmediate() {
+            return new AluControl(true, true, Operation.PASS_B);
+        }
 
         /// Validates that the ALU operation is not `null`.
         ///
@@ -130,20 +164,27 @@ public record ControlSignals(
         /// Shared instance for instructions that do not access data memory.
         public static final MemoryControl NONE = new MemoryControl(false, false, MemWidth.WORD, false);
 
-        /// Creates control for a load instruction.
+        /// Creates control for a load instruction that sign-extends the value.
         ///
         /// @param memWidth the width of the load
-        /// @param memUnsigned `true` for zero-extension, `false` for sign-extension
         /// @return the configured memory control block
-        public static MemoryControl load(final MemWidth memWidth, final boolean memUnsigned) {
-            return new MemoryControl(true, false, memWidth, memUnsigned);
+        static MemoryControl loadSigned(final MemWidth memWidth) {
+            return new MemoryControl(true, false, memWidth, false);
+        }
+
+        /// Creates control for a load instruction that zero-extends the value.
+        ///
+        /// @param memWidth the width of the load
+        /// @return the configured memory control block
+        static MemoryControl loadUnsigned(final MemWidth memWidth) {
+            return new MemoryControl(true, false, memWidth, true);
         }
 
         /// Creates control for a store instruction.
         ///
         /// @param memWidth the width of the store
         /// @return the configured memory control block
-        public static MemoryControl store(final MemWidth memWidth) {
+        static MemoryControl store(final MemWidth memWidth) {
             return new MemoryControl(false, true, memWidth, false);
         }
 

@@ -581,16 +581,11 @@ public final class EditorViewModel implements SourceOrigin {
         relink();
 
         final var parsed = getParsedProgram();
-        if (parsed == null) {
+        if (parsed == null || hasPreCompileErrors()) {
             return false;
         }
 
-        if (hasPreCompileErrors()) {
-            return false;
-        }
-
-        final var compiler = new Compiler();
-        final var compiled = compiler.compile(parsed);
+        final var compiled = new Compiler().compile(parsed);
 
         this.modifiableDiagnostics.addAll(compiled.diagnostics());
         this.compilerFinished = true;

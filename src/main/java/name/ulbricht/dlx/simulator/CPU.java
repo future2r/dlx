@@ -186,16 +186,13 @@ public final class CPU {
     public void loadProgram(final byte[] program) {
         requireNonNull(program, "program must not be null");
 
-        // Write the program bytes into memory.
         this.memory.storeProgram(program);
 
-        // Reset all mutable CPU state.
         this.registers.clear();
         this.programCounter = 0;
         this.halted = false;
         this.cycles = 0;
 
-        // Flush the pipeline - no instructions are in flight.
         this.ifId = IfIdLatch.BUBBLE;
         this.idEx = IdExLatch.BUBBLE;
         this.exMem = ExMemLatch.BUBBLE;
@@ -215,52 +212,24 @@ public final class CPU {
     /// @throws InterruptedException if the thread is interrupted while sleeping to
     ///                              simulate stage processing time
     public void step() throws InterruptedException {
-
-        // A halted CPU does nothing.
         if (this.halted) {
             return;
         }
 
         notifyCycleListeners(CycleListener.CycleState.START);
 
-        // -----------------------------------------------------------------
-        // Pre-stage: detect load-use hazard using the current latch values.
-        // The result governs whether IF and ID are frozen this cycle.
-        // -----------------------------------------------------------------
         final var stall = HazardDetectionUnit.detectLoadUseHazard(this.idEx, this.ifId);
 
-        // -----------------------------------------------------------------
-        // WB stage: write the result from the previous MEM stage to the
-        // register file. Uses the current (pre-commit) memWb snapshot.
-        // -----------------------------------------------------------------
+        // All stages read the latches of the previous cycle; only commitCycle() replaces them.
         WriteBackStage.execute(this.memWb, this.registers);
-
-        // -----------------------------------------------------------------
-        // MEM stage: perform the memory access (load or store) for the
-        // instruction that just left EX. Produces the new MEM/WB latch.
-        // -----------------------------------------------------------------
         final var newMemWb = MemoryAccessStage.execute(this.exMem, this.memory);
-
-        // -----------------------------------------------------------------
-        // EX stage: apply forwarding, run the ALU, evaluate branch/jump.
-        // this.memWb is the pre-commit snapshot representing the instruction
-        // currently in WB (2 cycles ahead of the consumer in EX). It is
-        // used as the MEM/WB forwarding source.
-        // -----------------------------------------------------------------
         final var exResult = ExecuteStage.execute(this.idEx, this.exMem, this.memWb, this.alu);
-        final var newExMem = exResult.exMem();
 
-        // -----------------------------------------------------------------
-        // Trap / fetch-suppress flag: when a trap is in EX, IF must not issue
-        // another fetch. The already-fetched next instruction in IF/ID is
-        // still allowed to advance so sequences like `trap 1` / `trap 0`
-        // continue to work.
-        // -----------------------------------------------------------------
-        final var trapFlush = this.idEx.ctrl().trap();
-        final var newIdEx = decodeNextIdEx(stall || exResult.pcRedirect(), trapFlush);
-        final var ifStageDecision = decideIfStage(stall, exResult, trapFlush, newIdEx);
+        final var trapInEx = this.idEx.ctrl().trap();
+        final var newIdEx = stall || exResult.pcRedirect() ? IdExLatch.BUBBLE : decodeNextIdEx(trapInEx);
+        final var ifStageDecision = decideIfStage(stall, exResult, trapInEx, newIdEx);
 
-        commitCycle(ifStageDecision, newExMem, newMemWb);
+        commitCycle(ifStageDecision, exResult.exMem(), newMemWb);
         notifyCycleListeners(CycleListener.CycleState.END);
         handleRetiredTrap(newMemWb);
 
@@ -268,28 +237,22 @@ public final class CPU {
         Thread.sleep(this.stageDuration);
     }
 
-    private IdExLatch decodeNextIdEx(final boolean bubble, final boolean trapFlush) {
-        if (bubble) {
-            return IdExLatch.BUBBLE;
-        }
-        if (trapFlush) {
-            // The trap flush allows the already-fetched instruction in IF/ID to advance
-            // (needed for trap 1 / trap 0 sequences). However, if IF/ID holds a data word
-            // rather than a valid instruction (possible with code-first memory layout), the
-            // decoder will throw. Treat any such word as a bubble — it will never commit.
-            try {
-                return InstructionDecodeStage.execute(this.ifId, this.registers);
-            } catch (IllegalArgumentException _) {
+    private IdExLatch decodeNextIdEx(final boolean trapInEx) {
+        try {
+            return InstructionDecodeStage.execute(this.ifId, this.registers);
+        } catch (final IllegalArgumentException ex) {
+            if (trapInEx) {
+                // The word behind the last trap may be data. It never commits, so a bubble replaces it.
                 return IdExLatch.BUBBLE;
             }
+            throw ex;
         }
-        return InstructionDecodeStage.execute(this.ifId, this.registers);
     }
 
     private IfStageDecision decideIfStage(
             final boolean stall,
             final ExecuteResult exResult,
-            final boolean trapFlush,
+            final boolean trapInEx,
             final IdExLatch decodedIdEx) {
         requireNonNull(exResult, "exResult must not be null");
         requireNonNull(decodedIdEx, "decodedIdEx must not be null");
@@ -297,7 +260,7 @@ public final class CPU {
         if (exResult.pcRedirect()) {
             return new IfStageDecision(IfIdLatch.BUBBLE, decodedIdEx, exResult.newPc());
         }
-        if (trapFlush) {
+        if (trapInEx) {
             return new IfStageDecision(IfIdLatch.BUBBLE, decodedIdEx, this.programCounter);
         }
         if (stall) {
@@ -367,10 +330,6 @@ public final class CPU {
         run(Long.MAX_VALUE);
     }
 
-    // -------------------------------------------------------------------------
-    // Observability
-    // -------------------------------------------------------------------------
-
     /// Returns `true` once a `trap 0` instruction has retired through the WB stage.
     /// [#step()] is a no-op when `isHalted()` returns `true`.
     ///
@@ -437,8 +396,8 @@ public final class CPU {
             }
             current = List.copyOf(this.cycleListeners);
         }
-        final var pipeline = new PipelineSnapshot(this.ifId, this.idEx, this.exMem, this.memWb);
-        final var cycle = new CycleListener.Cycle(state, this.cycles, this.programCounter, this.halted, pipeline);
+        final var cycle = new CycleListener.Cycle(state, this.cycles, this.programCounter, this.halted,
+                getPipelineSnapshot());
         current.forEach(listener -> listener.onCycle(cycle));
     }
 
@@ -467,10 +426,6 @@ public final class CPU {
     public PipelineSnapshot getPipelineSnapshot() {
         return new PipelineSnapshot(this.ifId, this.idEx, this.exMem, this.memWb);
     }
-
-    // -------------------------------------------------------------------------
-    // Nested types
-    // -------------------------------------------------------------------------
 
     /// Immutable decision for the next IF/ID latch, ID/EX latch, and PC.
     ///

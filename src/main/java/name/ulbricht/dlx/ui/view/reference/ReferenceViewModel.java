@@ -1,6 +1,7 @@
 package name.ulbricht.dlx.ui.view.reference;
 
 import java.util.Locale;
+import java.util.stream.Stream;
 
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyListProperty;
@@ -69,123 +70,66 @@ public final class ReferenceViewModel {
     private void rebuildTreeItems(final String filter) {
         final var normalizedFilter = filter == null ? "" : filter.strip().toLowerCase(Locale.ROOT);
 
-        this.modifiableTreeItems.clear();
-
-        final var instructionsNode = buildInstructionsNode(normalizedFilter);
-        if (instructionsNode != null) {
-            this.modifiableTreeItems.add(instructionsNode);
-        }
-
-        final var directivesNode = buildDirectivesNode(normalizedFilter);
-        if (directivesNode != null) {
-            this.modifiableTreeItems.add(directivesNode);
-        }
-
-        final var registersNode = buildRegistersNode(normalizedFilter);
-        if (registersNode != null) {
-            this.modifiableTreeItems.add(registersNode);
-        }
+        this.modifiableTreeItems.setAll(Stream.of(
+                buildInstructionsNode(normalizedFilter),
+                buildDirectivesNode(normalizedFilter),
+                buildRegistersNode(normalizedFilter))
+                .filter(node -> !node.isLeaf()).toList());
     }
 
     private static TreeItem<ReferenceItem> buildInstructionsNode(final String filter) {
-        final var topItem = new TreeItem<ReferenceItem>(
-                new ReferenceItem.TopCategory("reference.category.instructions"));
-        topItem.setExpanded(true);
-
-        for (final var category : InstructionCategory.values()) {
-            final var groupItem = new TreeItem<ReferenceItem>(
-                    new ReferenceItem.InstructionGroup(category));
-            groupItem.setExpanded(true);
-
-            for (final var instruction : category.instructions()) {
-                if (matchesFilter(instruction, filter)) {
-                    groupItem.getChildren().add(new TreeItem<>(
-                            new ReferenceItem.InstructionEntry(instruction)));
-                }
-            }
-
-            if (!groupItem.getChildren().isEmpty()) {
-                topItem.getChildren().add(groupItem);
-            }
-        }
-
-        return topItem.getChildren().isEmpty() ? null : topItem;
+        return createNode(new ReferenceItem.TopCategory("reference.category.instructions"),
+                Stream.of(InstructionCategory.values())
+                        .map(category -> createNode(new ReferenceItem.InstructionGroup(category),
+                                category.instructions().stream()
+                                        .filter(instruction -> matches(instruction, filter))
+                                        .map(ReferenceItem.InstructionEntry::new).map(TreeItem::new)))
+                        .filter(group -> !group.isLeaf()));
     }
 
     private static TreeItem<ReferenceItem> buildDirectivesNode(final String filter) {
-        final var topItem = new TreeItem<ReferenceItem>(
-                new ReferenceItem.TopCategory("reference.category.directives"));
-        topItem.setExpanded(true);
-
-        for (final var category : DirectiveCategory.values()) {
-            final var groupItem = new TreeItem<ReferenceItem>(
-                    new ReferenceItem.DirectiveGroup(category));
-            groupItem.setExpanded(true);
-
-            for (final var directive : category.directives()) {
-                if (matchesFilter(directive, filter)) {
-                    groupItem.getChildren().add(new TreeItem<>(
-                            new ReferenceItem.DirectiveEntry(directive)));
-                }
-            }
-
-            if (!groupItem.getChildren().isEmpty()) {
-                topItem.getChildren().add(groupItem);
-            }
-        }
-
-        return topItem.getChildren().isEmpty() ? null : topItem;
+        return createNode(new ReferenceItem.TopCategory("reference.category.directives"),
+                Stream.of(DirectiveCategory.values())
+                        .map(category -> createNode(new ReferenceItem.DirectiveGroup(category),
+                                category.directives().stream()
+                                        .filter(directive -> matches(directive, filter))
+                                        .map(ReferenceItem.DirectiveEntry::new).map(TreeItem::new)))
+                        .filter(group -> !group.isLeaf()));
     }
 
     private static TreeItem<ReferenceItem> buildRegistersNode(final String filter) {
-        final var topItem = new TreeItem<ReferenceItem>(
-                new ReferenceItem.TopCategory("reference.category.registers"));
-        topItem.setExpanded(true);
-
-        for (final var register : RegisterConvention.values()) {
-            if (matchesFilter(register, filter)) {
-                topItem.getChildren().add(new TreeItem<>(
-                        new ReferenceItem.RegisterEntry(register)));
-            }
-        }
-
-        return topItem.getChildren().isEmpty() ? null : topItem;
+        return createNode(new ReferenceItem.TopCategory("reference.category.registers"),
+                Stream.of(RegisterConvention.values())
+                        .filter(register -> matches(register, filter))
+                        .map(ReferenceItem.RegisterEntry::new).map(TreeItem::new));
     }
 
-    private static boolean matchesFilter(final Instruction instruction, final String filter) {
-        if (filter.isEmpty()) {
-            return true;
-        }
-        if (instruction.mnemonic().contains(filter)) {
-            return true;
-        }
-        final var description = Messages.getOptionalString("reference.instruction."
-                + instruction.mnemonic() + ".description");
-        return description.filter(text -> text.toLowerCase(Locale.ROOT).contains(filter)).isPresent();
+    private static TreeItem<ReferenceItem> createNode(final ReferenceItem item,
+            final Stream<TreeItem<ReferenceItem>> children) {
+        final var node = new TreeItem<>(item);
+        node.setExpanded(true);
+        node.getChildren().setAll(children.toList());
+        return node;
     }
 
-    private static boolean matchesFilter(final Directive directive, final String filter) {
-        if (filter.isEmpty()) {
-            return true;
-        }
-        if (directive.directiveName().contains(filter)) {
-            return true;
-        }
-        final var description = Messages.getOptionalString("reference.directive."
-                + directive.directiveName() + ".description");
-        return description.filter(text -> text.toLowerCase(Locale.ROOT).contains(filter)).isPresent();
+    private static boolean matches(final Instruction instruction, final String filter) {
+        return matches(instruction.mnemonic(),
+                "reference.instruction." + instruction.mnemonic() + ".description", filter);
     }
 
-    private static boolean matchesFilter(final RegisterConvention register, final String filter) {
-        if (filter.isEmpty()) {
-            return true;
-        }
-        if (register.displayName().toLowerCase(Locale.ROOT).contains(filter)) {
-            return true;
-        }
-        final var purpose = Messages.getOptionalString("reference.register."
-                + register.name().toLowerCase(Locale.ROOT) + ".purpose");
-        return purpose.filter(text -> text.toLowerCase(Locale.ROOT).contains(filter)).isPresent();
+    private static boolean matches(final Directive directive, final String filter) {
+        return matches(directive.directiveName(),
+                "reference.directive." + directive.directiveName() + ".description", filter);
+    }
+
+    private static boolean matches(final RegisterConvention register, final String filter) {
+        return matches(register.displayName().toLowerCase(Locale.ROOT),
+                "reference.register." + register.name().toLowerCase(Locale.ROOT) + ".purpose", filter);
+    }
+
+    private static boolean matches(final String name, final String descriptionKey, final String filter) {
+        return name.contains(filter) || Messages.getOptionalString(descriptionKey)
+                .filter(text -> text.toLowerCase(Locale.ROOT).contains(filter)).isPresent();
     }
 
     private static String formatDetail(final TreeItem<ReferenceItem> item) {
@@ -209,14 +153,7 @@ public final class ReferenceViewModel {
         appendSection(sb, "reference.detail.description", prefix + ".description");
         appendSection(sb, "reference.detail.syntax", prefix + ".syntax");
         appendSection(sb, "reference.detail.operation", prefix + ".operation");
-
-        final var formatKey = "reference.operandFormat." + instruction.format().name();
-        final var formatLabel = Messages.getOptionalString("reference.detail.encoding");
-        final var formatValue = Messages.getOptionalString(formatKey);
-        if (formatLabel.isPresent() && formatValue.isPresent()) {
-            sb.append(formatLabel.get()).append('\n').append(formatValue.get()).append("\n\n");
-        }
-
+        appendSection(sb, "reference.detail.encoding", "reference.operandFormat." + instruction.format().name());
         appendSection(sb, "reference.detail.example", prefix + ".example");
 
         return sb.toString();

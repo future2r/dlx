@@ -272,6 +272,7 @@ final class LexerTest {
 
         @Test
         @DisplayName("Simple program")
+        @SuppressWarnings("checkstyle:methodlength") // One list of all tokens, line by line like the program
         void simpleProgram() {
             final var program = """
                     ; My program

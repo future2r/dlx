@@ -3,9 +3,7 @@ package name.ulbricht.dlx.ui.view.main;
 import java.io.File;
 import java.lang.module.ModuleDescriptor.Version;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -19,9 +17,8 @@ import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.concurrent.Worker;
 import javafx.css.PseudoClass;
-import javafx.event.ActionEvent;
-import javafx.event.Event;
 import javafx.fxml.FXML;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -29,10 +26,8 @@ import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
@@ -54,22 +49,11 @@ import name.ulbricht.dlx.ui.scene.control.Alerts;
 import name.ulbricht.dlx.ui.scene.control.InputDialogs;
 import name.ulbricht.dlx.ui.stage.Stages;
 import name.ulbricht.dlx.ui.util.FormatUtil;
-import name.ulbricht.dlx.ui.view.View;
 import name.ulbricht.dlx.ui.view.ViewServices;
-import name.ulbricht.dlx.ui.view.console.ConsoleView;
 import name.ulbricht.dlx.ui.view.editor.EditorView;
-import name.ulbricht.dlx.ui.view.folder.FolderView;
-import name.ulbricht.dlx.ui.view.log.LogView;
-import name.ulbricht.dlx.ui.view.memory.MemoryView;
-import name.ulbricht.dlx.ui.view.outline.OutlineView;
-import name.ulbricht.dlx.ui.view.pipeline.PipelineView;
 import name.ulbricht.dlx.ui.view.preferences.PreferencesView;
-import name.ulbricht.dlx.ui.view.problems.ProblemsView;
 import name.ulbricht.dlx.ui.view.problems.ProblemsViewModel;
 import name.ulbricht.dlx.ui.view.quickopen.QuickOpenView;
-import name.ulbricht.dlx.ui.view.reference.ReferenceView;
-import name.ulbricht.dlx.ui.view.registers.RegistersView;
-import name.ulbricht.dlx.ui.view.search.SearchView;
 import name.ulbricht.dlx.ui.view.start.StartView;
 import name.ulbricht.dlx.util.TextPosition;
 
@@ -77,9 +61,6 @@ import name.ulbricht.dlx.util.TextPosition;
 public final class MainController {
 
     private static final Duration DISK_CHECK_INTERVAL = Duration.seconds(2);
-
-    // The distance of a notch of the mouse wheel in pixels
-    private static final double WHEEL_STEP = 40;
 
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
 
@@ -132,8 +113,6 @@ public final class MainController {
     private Menu linesMenu;
 
     private Window window;
-    // How far the wheel was turned with the shortcut key held, not yet enough for a step
-    private double zoomDistance;
     private Subscription colorSchemeSubscription = Subscription.EMPTY;
     private Subscription focusSubscription = Subscription.EMPTY;
     // Unlike watching the folders, this does not keep other programs from renaming them
@@ -161,6 +140,8 @@ public final class MainController {
     private final ProblemsViewModel problems = new ProblemsViewModel();
     private EditorTabs editorTabs;
     private EditorSession editorSession;
+    private EditorZoom editorZoom;
+    private ToolViews toolViews;
     // The start page must not appear before the files of the last session
     private final BooleanProperty sessionRestored = new SimpleBooleanProperty();
     private StartView startView;
@@ -183,24 +164,22 @@ public final class MainController {
 
     @FXML
     private void initialize() {
-        this.editorTabs = new EditorTabs(this.editorsTabPane, this.openFileChooser, this.saveFileChooser,
-                this.userPreferences, () -> this.window, this::refreshFolder);
+        final var fileDialogs = new SourceFileDialogs(this.openFileChooser, this.saveFileChooser,
+                this.userPreferences, () -> this.window);
+        this.editorTabs = new EditorTabs(this.editorsTabPane, fileDialogs, this.userPreferences, () -> this.window,
+                () -> this.toolViews.refreshFolder());
         this.editorSession = new EditorSession(this.editorTabs,
                 task -> Thread.ofPlatform().daemon().name("session-reader").start(task), ViewServices.uiExecutor());
         this.folder.set(this.userPreferences.getFolder().orElse(null));
         this.folder.subscribe(this.editorTabs::setBaseFolder);
+        this.toolViews = new ToolViews(this.primarySideBarTabPane, this.secondarySideBarTabPane, this.panelTabPane,
+                this.folder, this.editorTabs, this.viewModel.processorProperty());
 
         this.diskCheck.setCycleCount(Animation.INDEFINITE);
         configureStartView();
         observePreferences();
         updateOpenRecentMenu();
 
-        // Prevent closing the last tab
-        this.primarySideBarTabPane.getTabs().subscribe(() -> toggleTabClosingPolicy(this.primarySideBarTabPane));
-        this.secondarySideBarTabPane.getTabs().subscribe(() -> toggleTabClosingPolicy(this.secondarySideBarTabPane));
-        this.panelTabPane.getTabs().subscribe(() -> toggleTabClosingPolicy(this.panelTabPane));
-
-        // React on changes of the active editor
         this.editorTabs.activeEditorProperty().subscribe(this::activeEditorChanged);
 
         configureBuildActions();
@@ -209,7 +188,7 @@ public final class MainController {
         this.runService.setOnFailed(_ -> Alerts.error(this.window, Messages.getString("main.run.error")
                 .formatted(this.runService.getException().getMessage())).showAndWait());
 
-        openDefaultViews();
+        this.toolViews.showDefaults();
 
         // Elsewhere, such as in the find bar, these keys must not change the source
         this.mainRoot.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
@@ -218,58 +197,8 @@ public final class MainController {
                 event.consume();
             }
         });
-        configureZoom();
-    }
-
-    /// Besides the shortcuts of the menu, the font size follows the number pad, the plus sign of a
-    /// keyboard that has it on the key of the equals sign, and the mouse wheel.
-    private void configureZoom() {
-        this.mainRoot.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
-            if (event.isShortcutDown() && !event.isAltDown()) {
-                switch (event.getCode()) {
-                    case EQUALS, ADD -> handleIncreaseFontSize();
-                    case SUBTRACT -> handleDecreaseFontSize();
-                    case NUMPAD0 -> handleResetFontSize();
-                    default -> {
-                        return;
-                    }
-                }
-                event.consume();
-            }
-        });
-        this.editorsTabPane.addEventFilter(ScrollEvent.SCROLL, event -> {
-            if (event.isShortcutDown()) {
-                event.consume();
-                zoom(event);
-            } else {
-                this.zoomDistance = 0;
-            }
-        });
-    }
-
-    private void zoom(final ScrollEvent event) {
-        // After the fingers have left a touchpad, it scrolls on
-        if (event.isInertia()) {
-            return;
-        }
-        // The other direction starts anew
-        this.zoomDistance = event.getDeltaY() * this.zoomDistance < 0 ? event.getDeltaY()
-                : this.zoomDistance + event.getDeltaY();
-        if (Math.abs(this.zoomDistance) >= WHEEL_STEP) {
-            changeFontSize((int) Math.signum(this.zoomDistance));
-            this.zoomDistance = 0;
-        }
-    }
-
-    private void changeFontSize(final int difference) {
-        final var font = this.userPreferences.getEditorFont();
-        this.userPreferences.putEditorFont(font.withSize(font.size() + difference));
-    }
-
-    private static void toggleTabClosingPolicy(final TabPane tabPane) {
-        tabPane.setTabClosingPolicy(
-                tabPane.getTabs().size() > 1 ? TabPane.TabClosingPolicy.SELECTED_TAB
-                        : TabPane.TabClosingPolicy.UNAVAILABLE);
+        this.editorZoom = new EditorZoom(this.userPreferences);
+        this.editorZoom.install(this.mainRoot, this.editorsTabPane);
     }
 
     private void observePreferences() {
@@ -312,30 +241,25 @@ public final class MainController {
         final var files = this.userPreferences.getRecentFiles();
         this.startView.getViewModel().setRecentFiles(files);
         this.openRecentMenu.setDisable(files.isEmpty());
-        // Remove all items that have a Path object as user data
+        // Only the items of the files have a path
         this.openRecentMenu.getItems().removeIf(item -> item.getUserData() instanceof Path);
-        // Add menu items for the recent files
-        this.openRecentMenu.getItems().addAll(0,
-                files.stream()
-                        .map(file -> {
-                            final var item = new MenuItem(file.toString());
-                            // An underscore is part of the file name
-                            item.setMnemonicParsing(false);
-                            item.setUserData(file);
-                            item.setOnAction(this::handleOpenRecent);
-                            return item;
-                        })
-                        .toList());
+        this.openRecentMenu.getItems().addAll(0, files.stream().map(this::createRecentFileItem).toList());
+    }
+
+    private MenuItem createRecentFileItem(final Path file) {
+        final var item = new MenuItem(file.toString());
+        // An underscore is part of the file name
+        item.setMnemonicParsing(false);
+        item.setUserData(file);
+        item.setOnAction(_ -> this.editorTabs.open(file));
+        return item;
     }
 
     private void configureBuildActions() {
         this.editorTabs.activeEditorProperty().subscribe(_ -> updateMainProgramMenuItem());
         this.editorTabs.mainEditorProperty().subscribe(_ -> updateMainProgramMenuItem());
 
-        // Compile needs open editor
         this.canCompile.bind(this.editorTabs.activeEditorProperty().isNotNull());
-
-        // Load needs compile and idle processor
         this.canLoad.bind(this.canCompile.and(this.runService.runningProperty().not()));
     }
 
@@ -344,32 +268,16 @@ public final class MainController {
         final var programLoaded = this.viewModel.programIdProperty().isNotNull();
         final var notHalted = this.viewModel.haltedProperty().not();
 
-        // Run/Step need a loaded program, idle service, and non-halted CPU
         this.canRun.bind(programLoaded.and(idle).and(notHalted));
-
-        // Pause/Stop need a running service
         this.canPause.bind(this.runService.runningProperty());
         this.canStop.bind(this.runService.runningProperty());
-
-        // Reset needs an idle service
         this.canReset.bind(idle);
     }
 
     private void configureStatusBar() {
         this.runService.stateProperty().subscribe(state -> {
-            final String text;
-            final boolean running;
-            switch (state) {
-                case SCHEDULED, RUNNING -> {
-                    text = Messages.getString("main.status.running");
-                    running = true;
-                }
-                default -> {
-                    text = Messages.getString("main.status.idle");
-                    running = false;
-                }
-            }
-            this.statusLabel.setText(text);
+            final var running = state == Worker.State.SCHEDULED || state == Worker.State.RUNNING;
+            this.statusLabel.setText(Messages.getString(running ? "main.status.running" : "main.status.idle"));
             this.statusLabel.pseudoClassStateChanged(PseudoClass.getPseudoClass("running"), running);
         });
 
@@ -394,7 +302,6 @@ public final class MainController {
     void windowShown(final WindowEvent event) {
         this.window = (Window) event.getSource();
 
-        // Apply the current theme
         themeUpdated(this.userPreferences.getTheme());
         this.colorSchemeSubscription = this.window.getScene().getPreferences().colorSchemeProperty()
                 .subscribe(this::colorSchemeChanged);
@@ -407,7 +314,6 @@ public final class MainController {
         });
         this.diskCheck.play();
 
-        // Open the files of the last session and focus an editor
         Platform.runLater(() -> this.editorSession.restore(this.userPreferences.getSession(), () -> {
             this.sessionRestored.set(true);
             this.editorTabs.getActiveEditor().ifPresent(EditorView::requestFocus);
@@ -416,7 +322,7 @@ public final class MainController {
 
     private void checkDisk() {
         this.editorTabs.checkFiles();
-        refreshFolder();
+        this.toolViews.refreshFolder();
     }
 
     private void themeUpdated(final Theme theme) {
@@ -449,7 +355,6 @@ public final class MainController {
     }
 
     private boolean canCloseWindow() {
-        // Check if the processor is idle
         if (this.runService.isRunning()) {
             Alerts.info(this.window, Messages.getString("main.exit.running"))
                     .showAndWait();
@@ -638,23 +543,8 @@ public final class MainController {
         this.userPreferences.putFolder(newFolder);
         this.userPreferences.putMostRecentlyUsedDirectory(newFolder);
         this.folder.set(newFolder);
-        showView(FolderView.class, this::createFolderView);
-        refreshFolder();
-    }
-
-    private void refreshFolder() {
-        this.primarySideBarTabPane.getTabs().stream().map(Tab::getUserData)
-                .forEach(view -> {
-                    if (view instanceof final FolderView folderView) {
-                        folderView.getViewModel().refresh();
-                    }
-                });
-    }
-
-    private void handleOpenRecent(final ActionEvent event) {
-        if (event.getSource() instanceof final MenuItem menuItem && menuItem.getUserData() instanceof final Path file) {
-            this.editorTabs.open(file);
-        }
+        this.toolViews.showFolder();
+        this.toolViews.refreshFolder();
     }
 
     @FXML
@@ -789,25 +679,24 @@ public final class MainController {
 
     @FXML
     private void handleFindInFiles() {
-        final var view = showView(SearchView.class, this::createSearchView);
+        final var view = this.toolViews.showSearch();
         // A tab that was just added or selected cannot get the focus yet
         Platform.runLater(view::requestFocus);
     }
 
     @FXML
     private void handleIncreaseFontSize() {
-        changeFontSize(1);
+        this.editorZoom.increase();
     }
 
     @FXML
     private void handleDecreaseFontSize() {
-        changeFontSize(-1);
+        this.editorZoom.decrease();
     }
 
     @FXML
     private void handleResetFontSize() {
-        this.userPreferences.putEditorFont(
-                this.userPreferences.getEditorFont().withSize(EditorFont.DEFAULT.size()));
+        this.editorZoom.reset();
     }
 
     @FXML
@@ -815,48 +704,48 @@ public final class MainController {
         if (this.folder.get() == null) {
             handleOpenFolder();
         } else {
-            showView(FolderView.class, this::createFolderView);
+            this.toolViews.showFolder();
         }
     }
 
     @FXML
     private void handleShowOutline() {
-        showView(OutlineView.class, this::createOutlineView);
+        this.toolViews.showOutline();
     }
 
     @FXML
     private void handleShowReference() {
-        showView(ReferenceView.class, ReferenceView::load);
+        this.toolViews.showReference();
     }
 
     @FXML
     private void handleShowRegisters() {
-        showView(RegistersView.class, this::createRegistersView);
+        this.toolViews.showRegisters();
     }
 
     @FXML
     private void handleShowMemory() {
-        showView(MemoryView.class, this::createMemoryView);
+        this.toolViews.showMemory();
     }
 
     @FXML
     private void handleShowPipeline() {
-        showView(PipelineView.class, this::createPipelineView);
+        this.toolViews.showPipeline();
     }
 
     @FXML
     private void handleShowProblems() {
-        showView(ProblemsView.class, this::createProblemsView);
+        this.toolViews.showProblems();
     }
 
     @FXML
     private void handleShowLog() {
-        showView(LogView.class, LogView::load);
+        this.toolViews.showLog();
     }
 
     @FXML
     private void handleShowConsole() {
-        showView(ConsoleView.class, ConsoleView::load);
+        this.toolViews.showConsole();
     }
 
     private void updateMainProgramMenuItem() {
@@ -940,104 +829,16 @@ public final class MainController {
         alert.showAndWait();
     }
 
-    private void openDefaultViews() {
-        if (this.folder.get() != null) {
-            showView(FolderView.class, this::createFolderView);
-        }
-        showView(ReferenceView.class, ReferenceView::load);
-        showView(OutlineView.class, this::createOutlineView);
-        showView(PipelineView.class, this::createPipelineView);
-        showView(RegistersView.class, this::createRegistersView);
-        showView(MemoryView.class, this::createMemoryView);
-        showView(ProblemsView.class, this::createProblemsView);
-        showView(LogView.class, LogView::load);
-        showView(ConsoleView.class, ConsoleView::load);
-    }
-
-    private FolderView createFolderView() {
-        final var view = FolderView.load(this.folder, this.editorTabs);
-        view.setOnOpenFile(this.editorTabs::open);
-        return view;
-    }
-
-    private OutlineView createOutlineView() {
-        final var view = OutlineView.load(this.editorTabs.activeEditorProperty());
-        view.setOnTextPosition(this.editorTabs::showTextPosition);
-        return view;
-    }
-
-    private ProblemsView createProblemsView() {
-        final var view = ProblemsView.load(this.editorTabs.getSourceOrigins());
-        view.setOnTextPosition(this.editorTabs::showTextPosition);
-        view.setOnCreateFile(this.editorTabs::createAndOpen);
-        return view;
-    }
-
-    private SearchView createSearchView() {
-        final var view = SearchView.load(this.folder, this.editorTabs::getOpenSources);
-        view.setOnOpenMatch(this.editorTabs::showMatch);
-        return view;
-    }
-
-    private RegistersView createRegistersView() {
-        return RegistersView.load(this.viewModel.processorProperty());
-    }
-
-    private MemoryView createMemoryView() {
-        return MemoryView.load(this.viewModel.processorProperty());
-    }
-
-    private PipelineView createPipelineView() {
-        return PipelineView.load(this.viewModel.processorProperty());
-    }
-
-    private <V extends View<?, ?>> V showView(final Class<V> viewClass, final Supplier<V> viewSupplier) {
-        // Try to find the view in any of the view tab panes
-        for (final var tabPane : List.of(this.primarySideBarTabPane, this.secondarySideBarTabPane, this.panelTabPane)) {
-            for (final var tab : tabPane.getTabs()) {
-                final var userData = tab.getUserData();
-                if (viewClass.isInstance(userData)) {
-                    tabPane.getSelectionModel().select(tab);
-                    return viewClass.cast(userData);
-                }
-            }
-        }
-
-        // Create and show the view
-        final var view = viewSupplier.get();
-        final var tab = ViewTabs.create(view);
-        tab.setOnCloseRequest(MainController::viewCloseRequest);
-        final var tabPane = switch (view) {
-            case FolderView _, OutlineView _, ReferenceView _ -> this.primarySideBarTabPane;
-            case RegistersView _, MemoryView _, PipelineView _ -> this.secondarySideBarTabPane;
-            case ProblemsView _, LogView _, ConsoleView _, SearchView _ -> this.panelTabPane;
-            default -> this.primarySideBarTabPane;
-        };
-        tabPane.getTabs().add(tab);
-        tabPane.getSelectionModel().select(tab);
-        return view;
-    }
-
-    private static void viewCloseRequest(final Event event) {
-        if (event.getSource() instanceof final Tab tab && tab.getUserData() instanceof final View<?, ?> view) {
-            view.dispose();
-        }
-    }
-
     private void activeEditorChanged(final EditorView newEditorView) {
         updateTitleBinding(newEditorView);
         updateCanSaveBinding(newEditorView);
         updateEditBindings(newEditorView);
-
         updateEditPositionBinding(newEditorView);
     }
 
     private void updateTitleBinding(final EditorView newEditorView) {
-        // Unbind from the old editor
         this.title.unbind();
         this.title.set(Messages.getString("main.title"));
-
-        // Bind to new editor
         if (newEditorView != null) {
             this.title.bind(newEditorView.nameProperty()
                     .map(name -> Messages.getString("main.titlePattern").formatted(name)));
@@ -1045,11 +846,9 @@ public final class MainController {
     }
 
     private void updateCanSaveBinding(final EditorView newEditorView) {
-        this.canSave.unbind();
-        this.canSave.set(false);
+        disable(this.canSave);
         this.canSaveAs.set(newEditorView != null);
-        this.canCompare.unbind();
-        this.canCompare.set(false);
+        disable(this.canCompare);
         if (newEditorView != null) {
             final var editor = newEditorView.getViewModel();
             this.canSave.bind(editor.dirtyProperty());
@@ -1058,14 +857,10 @@ public final class MainController {
     }
 
     private void updateEditBindings(final EditorView newEditorView) {
-        this.canUndo.unbind();
-        this.canUndo.set(false);
-        this.canRedo.unbind();
-        this.canRedo.set(false);
-        this.canCut.unbind();
-        this.canCut.set(false);
-        this.canCopy.unbind();
-        this.canCopy.set(false);
+        disable(this.canUndo);
+        disable(this.canRedo);
+        disable(this.canCut);
+        disable(this.canCopy);
         this.canPaste.set(newEditorView != null);
         this.canFind.set(newEditorView != null);
 
@@ -1077,13 +872,16 @@ public final class MainController {
         }
     }
 
+    private static void disable(final BooleanProperty action) {
+        action.unbind();
+        action.set(false);
+    }
+
     private void updateEditPositionBinding(final EditorView newEditorView) {
-        // Unbind from the old editor
         this.editPositionButton.textProperty().unbind();
         this.editPositionButton.setText("");
         this.problemLabel.textProperty().unbind();
         this.problemLabel.setText("");
-        // Bind to new editor
         if (newEditorView != null) {
             this.editPositionButton.textProperty().bind(newEditorView.editPositionProperty()
                     .map(pos -> Messages.getString("main.editPosition.pattern").formatted(

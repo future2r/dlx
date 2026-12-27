@@ -32,7 +32,7 @@ import static java.util.Objects.requireNonNull;
 /// ## JAL / JALR link address
 /// For JAL and JALR the ALU result written to R31 is `PC + 4` - the address of
 /// the instruction that follows the jump - not the jump target. This value is
-/// computed here and stored in `result` before building the [ExMemLatch] latch.
+/// computed here and passed on in [ExMemLatch#aluResult()].
 final class ExecuteStage {
 
     /// Private constructor - this class is not instantiable.
@@ -61,72 +61,40 @@ final class ExecuteStage {
         requireNonNull(memWb, "memWb must not be null");
         requireNonNull(alu, "alu must not be null");
 
+        final var rs1Val = resolve(Forwarding.select(idEx.rs1(), exMem, memWb), idEx.rs1Val(), exMem, memWb);
+        final var rs2Val = resolve(Forwarding.select(idEx.rs2(), exMem, memWb), idEx.rs2Val(), exMem, memWb);
+
         final var ctrl = idEx.ctrl();
+        final var aluResult = alu.execute(ctrl.alu().aluOp(), rs1Val, selectOperandB(idEx, rs2Val)).value();
+        final var result = ctrl.flow().jalLink() ? idEx.pc() + 4 : aluResult;
 
-        // -----------------------------------------------------------------
-        // Step 1: Resolve forwarding for both ALU operands.
-        // The Forwarding unit decides whether to use the register-file value
-        // (from ID) or a fresher value from a later latch.
-        // -----------------------------------------------------------------
-        final var fwdA = Forwarding.selectA(idEx.rs1(), exMem, memWb);
-        final var fwdB = Forwarding.selectB(idEx.rs2(), exMem, memWb);
-
-        final var aVal = resolve(fwdA, idEx.rs1Val(), exMem, memWb);
-        final var bVal = resolve(fwdB, idEx.rs2Val(), exMem, memWb);
-
-        // -----------------------------------------------------------------
-        // Step 2: Select ALU operand B.
-        // For LHI the immediate must first be shifted left by 16 bits.
-        // For immediate-mode instructions, use the (possibly shifted) imm.
-        // For register-mode instructions, use the (possibly forwarded) bVal.
-        // -----------------------------------------------------------------
-        final var immVal = ctrl.alu().loadHighImm() ? (idEx.immediate() << 16) : idEx.immediate();
-        final var aluB = ctrl.alu().aluSrc() ? immVal : bVal;
-
-        // -----------------------------------------------------------------
-        // Step 3: Execute the ALU operation.
-        // -----------------------------------------------------------------
-        final var aluResult = alu.execute(ctrl.alu().aluOp(), aVal, aluB);
-        // result may be overwritten below for JAL/JALR (link address).
-        var result = aluResult.value();
-
-        // -----------------------------------------------------------------
-        // Step 4: Evaluate branches and compute jump targets.
-        // -----------------------------------------------------------------
-        // taken and newPc start as "not taken / zero" and are updated if
-        // a branch condition is true or an unconditional jump is present.
-        var taken = false;
-        var newPc = 0;
-
-        if (ctrl.flow().branch()) {
-            // Evaluate the branch condition using the (forwarded) rs1 value.
-            // BEQZ: taken when rs1 == 0; BNEZ: taken when rs1 != 0.
-            final var condition = ctrl.flow().branchNotZero() ? (aVal != 0) : (aVal == 0);
-            if (condition) {
-                taken = true;
-                // Branch target: (PC + 4) of the branch instruction + signed byte offset.
-                newPc = idEx.pc() + 4 + idEx.immediate();
-            }
-        } else if (ctrl.flow().jump()) {
-            taken = true;
-            // JR / JALR: target is the value of rs1 (already forwarded in aVal).
-            // J / JAL: target is (PC + 4) + sign_extend(dist26) stored in immediate.
-            newPc = ctrl.flow().jumpReg() ? aVal : (idEx.pc() + 4 + idEx.immediate());
+        // rs2Val is what a store writes to the memory in the MEM stage.
+        final var newExMem = new ExMemLatch(ctrl, result, rs2Val, idEx.rd(), idEx.immediate());
+        if (redirectsPc(ctrl.flow(), rs1Val)) {
+            return new ExecuteResult(newExMem, true, targetAddress(idEx, rs1Val));
         }
+        return new ExecuteResult(newExMem, false, 0);
+    }
 
-        // -----------------------------------------------------------------
-        // Step 5: For JAL / JALR, override the ALU result with the return
-        // address (PC + 4) that will be written to R31 in WB.
-        // -----------------------------------------------------------------
-        if (ctrl.flow().jalLink()) {
-            result = idEx.pc() + 4;
+    /// {@return the second ALU operand: the immediate, for `LHI` shifted left by 16 bits, or the value of rs2}
+    private static int selectOperandB(final IdExLatch idEx, final int rs2Val) {
+        final var aluCtrl = idEx.ctrl().alu();
+        if (!aluCtrl.aluSrc()) {
+            return rs2Val;
         }
+        return aluCtrl.loadHighImm() ? idEx.immediate() << 16 : idEx.immediate();
+    }
 
-        // Pack the outputs into the EX/MEM latch.
-        // bVal (the forwarded rs2 value) is carried forward as the store-data
-        // value; the MEM stage will write it to memory if this is a store.
-        final var newExMem = new ExMemLatch(ctrl, result, bVal, idEx.rd(), idEx.immediate());
-        return new ExecuteResult(newExMem, taken, newPc);
+    /// {@return whether the instruction is a jump or a branch whose condition is true}
+    private static boolean redirectsPc(final ControlSignals.FlowControl flow, final int rs1Val) {
+        if (flow.branch()) {
+            return flow.branchNotZero() ? rs1Val != 0 : rs1Val == 0;
+        }
+        return flow.jump();
+    }
+
+    private static int targetAddress(final IdExLatch idEx, final int rs1Val) {
+        return idEx.ctrl().flow().jumpReg() ? rs1Val : idEx.pc() + 4 + idEx.immediate();
     }
 
     /// Resolves the actual operand value for one ALU input based on the forwarding
@@ -152,8 +120,6 @@ final class ExecuteStage {
         return switch (sel) {
             case NONE -> regVal;
             case FROM_EX_MEM -> exMem.aluResult();
-            // For load instructions the forwarded value is the memory data;
-            // for all other producers it is the ALU result.
             case FROM_MEM_WB -> memWb.ctrl().memToReg() ? memWb.memData() : memWb.aluResult();
         };
     }

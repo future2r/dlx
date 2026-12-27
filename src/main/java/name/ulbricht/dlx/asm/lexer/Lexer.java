@@ -153,11 +153,7 @@ public final class Lexer {
             scanDirective(start);
             return true;
         }
-        if (isSign(c) && hasDigitAhead(this.pos + 1)) {
-            scanNumber(start);
-            return true;
-        }
-        if (Character.isDigit(c)) {
+        if (Character.isDigit(c) || isSign(c) && hasDigitAhead(this.pos + 1)) {
             scanNumber(start);
             return true;
         }
@@ -275,19 +271,7 @@ public final class Lexer {
                 if (this.pos >= this.src.length()) {
                     break;
                 }
-                final var esc = this.src.charAt(this.pos++);
-                value.append(switch (esc) {
-                    case 'n' -> '\n';
-                    case 't' -> '\t';
-                    case 'r' -> '\r';
-                    case '\\' -> '\\';
-                    case '"' -> '"';
-                    case '0' -> '\0';
-                    default -> {
-                        addError("Unknown escape '\\" + esc + "'", this.pos - 2, 2);
-                        yield esc;
-                    }
-                });
+                value.append(unescape(this.src.charAt(this.pos++)));
             } else {
                 value.append(c);
             }
@@ -299,6 +283,23 @@ public final class Lexer {
         }
 
         emit(new StringLiteralToken(new TextPosition(this.line, start), raw, value.toString()));
+    }
+
+    /// {@return the character that an escape sequence stands for}
+    ///
+    /// @param escaped the character behind the backslash, which was just consumed
+    private char unescape(final char escaped) {
+        return switch (escaped) {
+            case 'n' -> '\n';
+            case 't' -> '\t';
+            case 'r' -> '\r';
+            case '\\', '"' -> escaped;
+            case '0' -> '\0';
+            default -> {
+                addError("Unknown escape '\\" + escaped + "'", this.pos - 2, 2);
+                yield escaped;
+            }
+        };
     }
 
     private void scanWord(final int start) {
@@ -396,7 +397,7 @@ public final class Lexer {
         return true;
     }
 
-    /// Returns `true` if `src[pos]` looks like the start of a digit sequence.
+    /// Returns `true` if `src[p]` is a digit.
     private boolean hasDigitAhead(final int p) {
         return p < this.src.length() && Character.isDigit(this.src.charAt(p));
     }
