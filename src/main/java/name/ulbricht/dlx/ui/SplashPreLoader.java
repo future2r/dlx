@@ -4,57 +4,37 @@ import static java.util.Objects.requireNonNull;
 
 import javafx.application.Preloader;
 import javafx.scene.Scene;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
-import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import name.ulbricht.dlx.ui.i18n.Messages;
 import name.ulbricht.dlx.ui.stage.AppIcons;
 
-/// Shows the splash screen using the preloader feature. The fully specified
-/// name of this class must be set to the system property `javafx.preloader` in
-/// order to get found.
+/// Shows the splash screen until the main window is shown. JavaFX finds this class by the system
+/// property `javafx.preloader`, which must be set before the launch.
 public final class SplashPreLoader extends Preloader {
 
-    private static Stage preloaderStage;
+    private Stage stage;
 
     /// Creates a new instance.
     public SplashPreLoader() {
     }
 
     @Override
-    public void start(final Stage stage) throws Exception {
-        requireNonNull(stage);
+    public void start(final Stage primaryStage) {
+        this.stage = requireNonNull(primaryStage);
 
-        // Create the scene programmatically, this is faster than loading from FXML
-        final var imageUrl = SplashPreLoader.class.getResource("/name/ulbricht/dlx/ui/image/splash.png");
-        final var imageView = new ImageView(new Image(imageUrl.toString()));
-        final var root = new StackPane(imageView);
-
-        // Create the scene
-        final var scene = new Scene(root);
-        scene.setFill(null);
-
-        // Configure the stage
-        stage.initStyle(StageStyle.UNDECORATED);
-        AppIcons.apply(stage);
-        stage.setTitle(Messages.getString("splash.title"));
-        stage.setScene(scene);
-        stage.centerOnScreen();
-        stage.setAlwaysOnTop(true);
-
-        // Show the stage
-        stage.show();
-
-        // Save the stage reference for later hiding
-        preloaderStage = stage;
+        primaryStage.initStyle(StageStyle.UNDECORATED);
+        AppIcons.apply(primaryStage);
+        primaryStage.setTitle(Messages.getString("splash.title"));
+        primaryStage.setScene(new Scene(new SplashPicture()));
+        primaryStage.centerOnScreen();
+        primaryStage.show();
     }
 
     @Override
     public void handleApplicationNotification(final PreloaderNotification info) {
         if (info instanceof AppShownNotification _) {
-            preloaderStage.hide();
+            this.stage.hide();
         }
     }
 }

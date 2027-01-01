@@ -66,7 +66,7 @@
         <main.module>name.ulbricht.dlx</main.module>
         <main.class>name.ulbricht.dlx.Main</main.class>
         <!-- JVM options for tests, exec:exec and the packaged launcher (may be empty) -->
-        <jvm.options>--enable-native-access=javafx.graphics -Djavafx.preloader=name.ulbricht.dlx.ui.SplashPreLoader</jvm.options>
+        <jvm.options>--enable-native-access=javafx.graphics</jvm.options>
         <!-- additional JVM options for the tests only (may be empty) -->
         <test.jvm.options>-Djava.awt.headless=true -Djava.util.prefs.PreferencesFactory=name.ulbricht.dlx.config.InMemoryPreferencesFactory --add-opens name.ulbricht.dlx/name.ulbricht.dlx.config=java.prefs -Djava.util.logging.config.file=${project.basedir}/src/test/resources/logging.properties</test.jvm.options>
         <!-- Modules for the runtime image: the main module plus service providers it needs, such as the German date format -->

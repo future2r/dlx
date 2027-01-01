@@ -3,6 +3,7 @@ package name.ulbricht.dlx;
 import javafx.application.Application;
 import name.ulbricht.dlx.service.Logging;
 import name.ulbricht.dlx.ui.DlxApp;
+import name.ulbricht.dlx.ui.SplashPreLoader;
 
 /// The main class of the application, serving as the entry point.
 final class Main {
@@ -14,6 +15,9 @@ final class Main {
 
         // Initialize logging system
         Logging.initLogging();
+
+        // Show the splash screen while the application starts
+        System.setProperty("javafx.preloader", SplashPreLoader.class.getName());
 
         // Launch the JavaFX application
         Application.launch(DlxApp.class, args);

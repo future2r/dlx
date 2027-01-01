@@ -38,7 +38,6 @@ module name.ulbricht.dlx {
     // Open resource packages for resource loading
     opens name.ulbricht.dlx.ui.css;
     opens name.ulbricht.dlx.ui.icon;
-    opens name.ulbricht.dlx.ui.image;
 
     // Public application API (for the entry point)
     exports name.ulbricht.dlx;
