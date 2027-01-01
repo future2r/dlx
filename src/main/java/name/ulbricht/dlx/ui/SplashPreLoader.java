@@ -34,7 +34,7 @@ public final class SplashPreLoader extends Preloader {
 
     @Override
     public void handleApplicationNotification(final PreloaderNotification info) {
-        if (info instanceof AppShownNotification _) {
+        if (info instanceof AppShownNotification) {
             this.stage.hide();
         }
     }

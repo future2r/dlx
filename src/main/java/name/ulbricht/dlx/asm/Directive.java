@@ -63,7 +63,6 @@ public enum Directive {
     // Fields and lookup
     // -------------------------------------------------------------------------
 
-
     private final String directiveName;
 
     /// Constructs a directive constant.

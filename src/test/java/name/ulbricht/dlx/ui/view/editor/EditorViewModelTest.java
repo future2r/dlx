@@ -181,7 +181,6 @@ final class EditorViewModelTest {
         assertEquals(canonical, this.editor.canonicalPath());
     }
 
-
     @Test
     @DisplayName("edits stay modified when a missing file exists again")
     void restoredAfterEdit() throws IOException {
