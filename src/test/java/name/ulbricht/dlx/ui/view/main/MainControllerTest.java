@@ -126,7 +126,7 @@ final class MainControllerTest extends MainWindowTestBase {
             window.menuItem("main.menu.edit.nextProblem.text").fire();
             final var root = window.scene().getRoot();
             root.applyCss();
-            root.resize(550, 600);
+            root.resize(400, 600);
             root.layout();
 
             for (final var id : List.of("#statusLabel", "#cyclesLabel", "#programCounterLabel", "#problemsButton",
