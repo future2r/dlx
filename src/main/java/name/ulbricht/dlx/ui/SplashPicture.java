@@ -23,7 +23,7 @@ final class SplashPicture extends Pane {
     static final double WIDTH = 500;
     static final double HEIGHT = 333;
 
-    private static final Color BACKGROUND = Color.web("#1E1E1E");
+    static final Color BACKGROUND = Color.web("#1E1E1E");
     private static final Color NAME_COLOR = Color.web("#F4F4F4");
     private static final Color SUBTITLE_COLOR = Color.web("#B8B8B8");
     private static final Color STAGE = Color.web("#3A3A3A");

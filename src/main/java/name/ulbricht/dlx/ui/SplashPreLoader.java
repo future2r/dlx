@@ -26,7 +26,8 @@ public final class SplashPreLoader extends Preloader {
         primaryStage.initStyle(StageStyle.UNDECORATED);
         AppIcons.apply(primaryStage);
         primaryStage.setTitle(Messages.getString("splash.title"));
-        primaryStage.setScene(new Scene(new SplashPicture()));
+        // With fractional scaling the window is slightly larger than the picture
+        primaryStage.setScene(new Scene(new SplashPicture(), SplashPicture.BACKGROUND));
         primaryStage.centerOnScreen();
         primaryStage.show();
     }
